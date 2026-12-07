@@ -97,8 +97,17 @@ export class InterviewService {
    * Retrieves an interview by its roomCode with authorization checks.
    */
   static async getByRoomCode(roomCode: string, userId?: string) {
-    const session = await InterviewSession.findOne({ roomCode }).populate('questionIds');
+    if (!userId) {
+      throw new Error('UNAUTHORIZED_INTERVIEW_ACCESS');
+    }
+
+    const session = await InterviewSession.findOne({
+      roomCode,
+      $or: [{ candidateId: userId }, { interviewerId: userId }],
+    }).populate('questionIds');
+
     if (!session) {
+      // Do not disclose whether another user's room code exists.
       throw new Error('INTERVIEW_NOT_FOUND');
     }
 
@@ -127,6 +136,21 @@ export class InterviewService {
     timeSpent: number;
     starBreakdown?: any;
   }) {
+    const interview = await InterviewSession.findOne({
+      _id: data.interviewSessionId,
+      candidateId: data.candidateId,
+    });
+    if (!interview) {
+      throw new Error('UNAUTHORIZED_INTERVIEW_ACCESS');
+    }
+
+    const questionBelongsToSession = interview.questionIds.some(
+      (id) => id.toString() === data.questionId
+    );
+    if (!questionBelongsToSession) {
+      throw new Error('QUESTION_NOT_IN_INTERVIEW');
+    }
+
     const response = await InterviewResponse.findOneAndUpdate(
       {
         interviewSessionId: data.interviewSessionId,
