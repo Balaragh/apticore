@@ -32,7 +32,6 @@ export class FeedbackService {
     // Role verification
     const isAssignedInterviewer =
       session.interviewerId?.toString() === evaluator.id ||
-      evaluator.role === 'interviewer' ||
       evaluator.role === 'admin';
 
     if (!isAssignedInterviewer) {
@@ -96,6 +95,19 @@ export class FeedbackService {
    * Retrieves feedback for a session, redacting confidentialNotes if requester is the candidate.
    */
   static async getFeedbackBySessionId(sessionId: string, requester: AuthenticatedUser) {
+    const session = await InterviewSession.findById(sessionId);
+    if (!session) {
+      throw new Error('INTERVIEW_NOT_FOUND');
+    }
+
+    const isParticipant =
+      session.candidateId.toString() === requester.id ||
+      session.interviewerId?.toString() === requester.id ||
+      requester.role === 'admin';
+    if (!isParticipant) {
+      throw new Error('UNAUTHORIZED_FEEDBACK_ACCESS');
+    }
+
     const feedback = await InterviewFeedback.findOne({ interviewSessionId: sessionId });
     if (!feedback) {
       return null;
