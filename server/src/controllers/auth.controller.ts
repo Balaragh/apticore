@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { AuthService } from '../services/auth.service';
 import { User } from '../models/User';
+import { Session } from '../models/Session';
 import { AuthenticatedRequest } from '../types';
 import { sendSuccess, sendError } from '../utils/response';
 import { hashPassword, verifyPassword } from '../utils/crypto';
@@ -151,7 +152,19 @@ export class AuthController {
       user.passwordHash = await hashPassword(newPassword);
       await user.save();
 
-      sendSuccess(res, null, 'Password changed successfully');
+      // A password change invalidates every existing browser and socket session.
+      await Session.updateMany(
+        { userId: user._id, revokedAt: null },
+        { revokedAt: new Date() }
+      );
+      res.clearCookie(env.SESSION_COOKIE_NAME, {
+        path: '/',
+        httpOnly: true,
+        secure: env.NODE_ENV === 'production',
+        sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
+      });
+
+      sendSuccess(res, null, 'Password changed successfully. Please log in again.');
     } catch (error: any) {
       sendError(res, 'Failed to change password', 500, 'CHANGE_PASSWORD_FAILED');
     }
