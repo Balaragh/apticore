@@ -1,45 +1,45 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: 'DM Sans', 'Avenir Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
-  /* ── Primary Text & Neutral Scale (#172033 primary, #64748B secondary) ── */
-  --color-navy-50:  #F8FAFC;
-  --color-navy-100: #F1F5F9;
-  --color-navy-200: #E2E8F0;
-  --color-navy-300: #CBD5E1;
-  --color-navy-400: #94A3B8;
-  --color-navy-500: #64748B;
-  --color-navy-600: #475569;
-  --color-navy-700: #334155;
-  --color-navy-800: #1E293B;
-  --color-navy-900: #172033;
-  --color-navy-950: #0F172A;
+  /* ── Primary Text & Neutral Scale (#25291F primary, #77766D secondary) ── */
+  --color-navy-50:  #FBFAF7;
+  --color-navy-100: #F3F1EB;
+  --color-navy-200: #E8E5DC;
+  --color-navy-300: #D6D1C5;
+  --color-navy-400: #9B988D;
+  --color-navy-500: #77766D;
+  --color-navy-600: #5E6057;
+  --color-navy-700: #484B42;
+  --color-navy-800: #34382F;
+  --color-navy-900: #25291F;
+  --color-navy-950: #171B14;
 
-  /* ── White & Soft Light-Neutral Surface Scale (#FFFFFF, #F8FAFC, #E2E8F0) ── */
+  /* ── White & Soft Light-Neutral Surface Scale (#FFFFFF, #FBFAF7, #E8E5DC) ── */
   --color-surface-50:  #FFFFFF;
-  --color-surface-100: #F8FAFC;
-  --color-surface-200: #F1F5F9;
-  --color-surface-300: #E2E8F0;
-  --color-surface-400: #CBD5E1;
-  --color-surface-500: #94A3B8;
-  --color-surface-600: #64748B;
-  --color-surface-700: #475569;
-  --color-surface-800: #1E293B;
-  --color-surface-900: #172033;
+  --color-surface-100: #FBFAF7;
+  --color-surface-200: #F3F1EB;
+  --color-surface-300: #E8E5DC;
+  --color-surface-400: #D6D1C5;
+  --color-surface-500: #9B988D;
+  --color-surface-600: #77766D;
+  --color-surface-700: #5E6057;
+  --color-surface-800: #34382F;
+  --color-surface-900: #25291F;
 
-  /* ── Primary Accent Scale (Indigo: #4F46E5) ──────────────────── */
-  --color-accent-50:  #EEF2FF;
-  --color-accent-100: #E0E7FF;
-  --color-accent-200: #C7D2FE;
-  --color-accent-300: #A5B4FC;
-  --color-accent-400: #818CF8;
-  --color-accent-500: #6366F1;
-  --color-accent-600: #4F46E5;
-  --color-accent-700: #4338CA;
-  --color-accent-800: #3730A3;
-  --color-accent-900: #312E81;
-  --color-accent-950: #1E1B4B;
+  /* ── Primary Accent Scale (Indigo: #637644) ──────────────────── */
+  --color-accent-50:  #F5F6F0;
+  --color-accent-100: #E8EBDD;
+  --color-accent-200: #D1D8BE;
+  --color-accent-300: #B4C29A;
+  --color-accent-400: #95A66E;
+  --color-accent-500: #788C52;
+  --color-accent-600: #637644;
+  --color-accent-700: #4E6036;
+  --color-accent-800: #3E4C2B;
+  --color-accent-900: #333E24;
+  --color-accent-950: #202817;
 
   /* ── Semantic Colors (#16A34A success, #D97706 warning, #DC2626 error) ── */
   --color-success-500: #22C55E;
@@ -58,6 +58,7 @@
 }
 
 html {
+  color-scheme: light;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: smooth;
@@ -65,10 +66,24 @@ html {
 
 body {
   font-family: var(--font-sans);
-  background-color: #F8FAFC;
-  color: #172033;
-  line-height: 1.6;
+  background-color: #FBFAF7;
+  color: #25291F;
+  line-height: 1.65;
   margin: 0;
+}
+
+h1, h2 {
+  font-family: Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.035em;
+}
+
+button, input, select, textarea {
+  font: inherit;
+}
+
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid #637644;
+  outline-offset: 2px;
 }
 
 /* ── Focus ring ──────────────────────────────────────────────── */
@@ -76,7 +91,7 @@ body {
   outline: none;
 }
 .focus-ring:focus-visible {
-  box-shadow: 0 0 0 2px #4F46E5;
+  box-shadow: 0 0 0 2px #637644;
   border-radius: 8px;
 }
 
@@ -89,7 +104,7 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: #D6D1C5;
   border-radius: 4px;
 }
 
@@ -99,7 +114,7 @@ body {
   100% { background-position:  200% 0; }
 }
 .skeleton {
-  background: linear-gradient(90deg, #F1F5F9 25%, #FFFFFF 50%, #F1F5F9 75%);
+  background: linear-gradient(90deg, #F3F1EB 25%, #FFFFFF 50%, #F3F1EB 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
   border-radius: 8px;
@@ -108,12 +123,12 @@ body {
 /* ── Clean White Surface ───────────────────────────────────────── */
 .white-surface {
   background-color: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #E8E5DC;
 }
 
 /* ── Video interface shadows ─────────────────────────────────── */
 .video-pip-shadow {
-  box-shadow: 0 10px 25px -5px rgba(23, 32, 51, 0.12), 0 0 0 1px #E2E8F0;
+  box-shadow: 0 10px 25px -5px rgba(23, 32, 51, 0.12), 0 0 0 1px #E8E5DC;
 }
 
 /* ── Audio wave animation ───────────────────────────────────── */
