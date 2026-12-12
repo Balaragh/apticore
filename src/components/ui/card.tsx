@@ -19,8 +19,8 @@ export function Card({ children, className = '', padding = 'md', hover = false, 
   return (
     <div
       onClick={onClick}
-      className={`bg-white border border-surface-200 rounded-xl shadow-xs ${paddingClasses[padding]} ${
-        hover || onClick ? 'hover:shadow-sm hover:border-surface-300 transition-all duration-150' : ''
+      className={`bg-white border border-[#E5E5E5] rounded-xl shadow-[0_1px_2px_rgba(29,29,29,0.04)] ${paddingClasses[padding]} ${
+        hover || onClick ? 'hover:shadow-[0_6px_18px_-4px_rgba(29,29,29,0.07)] hover:border-[#D4D4D4] transition-all duration-150' : ''
       } ${onClick ? 'cursor-pointer' : ''} ${className}`}
     >
       {children}
@@ -38,7 +38,7 @@ export function CardHeader({ children, className = '' }: { children: ReactNode; 
 
 export function CardTitle({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <h3 className={`text-base sm:text-lg font-bold text-navy-900 tracking-tight ${className}`}>
+    <h3 className={`font-serif text-base sm:text-lg font-medium text-[#1D1D1D] tracking-tight ${className}`}>
       {children}
     </h3>
   );

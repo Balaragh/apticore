@@ -11,3 +11,6 @@ export * from './Notification';
 export * from './AptitudeQuestion';
 export * from './AptitudeAttempt';
 export * from './DomainStreak';
+export * from './AptitudeSession';
+export * from './AptitudeReservation';
+export * from './AvatarSession';

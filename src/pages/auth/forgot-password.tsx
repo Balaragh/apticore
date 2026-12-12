@@ -35,7 +35,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] px-4 font-sans text-[#172033] relative">
+    <div className="min-h-screen flex items-center justify-center bg-[#F7F6F2] px-4 font-sans text-[#1D1D1D] relative">
       <div className="absolute top-4 right-4 sm:top-6 sm:right-8">
         <LanguageSelector variant="header" />
       </div>
@@ -46,17 +46,17 @@ export default function ForgotPasswordPage() {
         </div>
 
         {sent ? (
-          <div className="bg-white rounded-2xl shadow-xs border border-[#E2E8F0] p-8 text-center space-y-3">
-            <div className="w-16 h-16 rounded-full bg-success-600/10 flex items-center justify-center mx-auto mb-2 border border-success-600/20">
-              <CheckCircle2 size={32} className="text-success-600" />
+          <div className="bg-white rounded-2xl shadow-[0_1px_2px_rgba(29,29,29,0.04)] border border-[#E5E5E5] p-8 text-center space-y-3">
+            <div className="w-16 h-16 rounded-full bg-[#EEF5F0] flex items-center justify-center mx-auto mb-2 border border-[#477A55]/20">
+              <CheckCircle2 size={32} className="text-[#477A55]" />
             </div>
-            <h2 className="text-xl font-bold text-[#172033]">{t('auth.forgotTitle', 'Check your email')}</h2>
-            <p className="text-xs text-[#64748B] leading-relaxed">
+            <h2 className="font-serif text-xl font-medium text-[#1D1D1D]">{t('auth.forgotTitle', 'Check your email')}</h2>
+            <p className="text-xs text-[#6B6B6B] leading-relaxed">
               {t('auth.forgotSubtitle', 'If an account with that email exists, we have sent instructions to reset your password.')}
             </p>
             <div className="pt-3">
               <Link to="/login">
-                <Button variant="outline" size="sm" leftIcon={<ArrowLeft size={15} />} className="text-xs bg-white border-[#E2E8F0] text-[#172033] hover:bg-[#F8FAFC]">
+                <Button variant="outline" size="sm" leftIcon={<ArrowLeft size={15} />}>
                   {t('auth.backToLogin', 'Back to Sign In')}
                 </Button>
               </Link>
@@ -65,33 +65,32 @@ export default function ForgotPasswordPage() {
         ) : (
           <>
             <div className="text-center mb-6">
-              <div className="w-14 h-14 rounded-full bg-accent-600/10 flex items-center justify-center mx-auto mb-3 border border-accent-600/20">
-                <Mail size={24} className="text-accent-600" />
+              <div className="w-14 h-14 rounded-full bg-[#F1F0EC] flex items-center justify-center mx-auto mb-3 border border-[#E5E5E5]">
+                <Mail size={22} className="text-[#1D1D1D]" />
               </div>
-              <h1 className="text-2xl font-bold text-[#172033]">{t('auth.forgotTitle', 'Forgot your password?')}</h1>
-              <p className="mt-1 text-xs text-[#64748B]">{t('auth.forgotSubtitle', "Enter your email and we'll send a secure password reset link.")}</p>
+              <h1 className="font-serif text-2xl font-medium text-[#1D1D1D]">{t('auth.forgotTitle', 'Forgot your password?')}</h1>
+              <p className="mt-1 text-xs text-[#6B6B6B]">{t('auth.forgotSubtitle', "Enter your email and we'll send a secure password reset link.")}</p>
             </div>
 
-            <form onSubmit={handleSubmit(onSubmit)} className="bg-white rounded-2xl shadow-xs border border-[#E2E8F0] p-7 space-y-4">
+            <form onSubmit={handleSubmit(onSubmit)} className="bg-white rounded-2xl shadow-[0_1px_2px_rgba(29,29,29,0.04)] border border-[#E5E5E5] p-7 space-y-4">
               <Input
                 label={t('auth.emailLabel', 'Email Address')}
                 type="email"
                 placeholder={t('auth.emailPlaceholder', 'you@example.com')}
                 error={errors.email?.message}
-                className="text-xs bg-white border-[#E2E8F0] text-[#172033]"
                 {...register('email')}
               />
               <Button
                 type="submit"
-                className="w-full bg-accent-600 hover:bg-accent-700 text-white text-xs font-semibold py-2.5 shadow-xs"
+                className="w-full py-2.5"
                 isLoading={isSubmitting}
               >
                 {t('auth.sendResetLink', 'Send Reset Link')}
               </Button>
             </form>
 
-            <p className="text-center mt-6 text-xs text-[#64748B]">
-              <Link to="/login" className="text-accent-600 hover:underline font-semibold flex items-center justify-center gap-1">
+            <p className="text-center mt-6 text-xs text-[#6B6B6B]">
+              <Link to="/login" className="text-[#1D1D1D] hover:underline font-medium flex items-center justify-center gap-1">
                 <ArrowLeft size={14} /> {t('auth.backToLogin', 'Back to Sign In')}
               </Link>
             </p>

@@ -12,15 +12,15 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     return (
       <div className="space-y-1.5">
         {label && (
-          <label htmlFor={selectId} className="block text-xs font-semibold text-[#172033]">
+          <label htmlFor={selectId} className="block text-xs font-medium text-[#1D1D1D]">
             {label}
           </label>
         )}
         <select
           ref={ref}
           id={selectId}
-          className={`w-full px-3.5 py-2 rounded-lg border bg-white text-xs sm:text-sm text-[#172033] transition-colors focus:outline-none focus:ring-2 focus:ring-accent-600/20 focus:border-accent-600 ${
-            error ? 'border-error-600' : 'border-surface-300'
+          className={`w-full px-3.5 py-2 rounded-lg border bg-white text-xs sm:text-sm text-[#1D1D1D] transition-colors focus:outline-none focus:ring-2 focus:ring-[#1D1D1D]/15 focus:border-[#1D1D1D] ${
+            error ? 'border-[#B94A48]' : 'border-[#E5E5E5]'
           } ${className}`}
           {...props}
         >
@@ -30,7 +30,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             </option>
           ))}
         </select>
-        {error && <p className="text-xs text-error-600 font-medium">{error}</p>}
+        {error && <p className="text-xs text-[#B94A48] font-medium">{error}</p>}
       </div>
     );
   }

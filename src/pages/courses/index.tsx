@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { PRACTICE_COURSES, type PracticeCourse, type CourseLesson } from '@/lib/courses-data';
+import { analyticsApi } from '@/services/interview.api';
 import { useLanguage } from '@/contexts/language-context';
 import toast from 'react-hot-toast';
 
@@ -18,57 +19,60 @@ const CATEGORIES = ['All', 'Fundamentals', 'Languages', 'Core CS', 'Web & System
 
 export default function CoursesPage() {
   const navigate = useNavigate();
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedCourse, setSelectedCourse] = useState<PracticeCourse | null>(null);
   const [activeLesson, setActiveLesson] = useState<CourseLesson | null>(null);
+  const [completedLessonIds, setCompletedLessonIds] = useState<string[]>([]);
+  const [bookmarkedCourseIds, setBookmarkedCourseIds] = useState<string[]>([]);
 
-  // Completed lesson IDs stored in localStorage
-  const [completedLessonIds, setCompletedLessonIds] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('apticore_completed_lessons');
-      return saved ? JSON.parse(saved) : ['pf-1'];
-    } catch {
-      return ['pf-1'];
+  useEffect(() => {
+    let isMounted = true;
+    async function loadCourseProgress() {
+      try {
+        const progress = await analyticsApi.getProgress();
+        if (!isMounted || !progress) return;
+        setCompletedLessonIds(progress.completedCourseLessons || []);
+        setBookmarkedCourseIds(progress.bookmarkedCourseIds || []);
+      } catch {
+        // Fresh user starts with empty progress
+      }
     }
-  });
+    loadCourseProgress();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
-  // Bookmarked courses
-  const [bookmarkedCourseIds, setBookmarkedCourseIds] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('apticore_bookmarked_courses');
-      return saved ? JSON.parse(saved) : ['dsa', 'dbms-sql'];
-    } catch {
-      return ['dsa', 'dbms-sql'];
-    }
-  });
-
-  const toggleBookmark = (courseId: string, e: React.MouseEvent) => {
+  const toggleBookmark = async (courseId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    const updated = bookmarkedCourseIds.includes(courseId)
+    const wasBookmarked = bookmarkedCourseIds.includes(courseId);
+    const updated = wasBookmarked
       ? bookmarkedCourseIds.filter((id) => id !== courseId)
       : [...bookmarkedCourseIds, courseId];
     setBookmarkedCourseIds(updated);
     try {
-      localStorage.setItem('apticore_bookmarked_courses', JSON.stringify(updated));
-    } catch {}
-    toast.success(
-      bookmarkedCourseIds.includes(courseId) ? 'Course removed from bookmarks' : 'Course bookmarked for quick review'
-    );
+      await analyticsApi.updateProgress({ bookmarkedCourseIds: updated });
+      toast.success(wasBookmarked ? 'Course removed from bookmarks' : 'Course bookmarked');
+    } catch {
+      toast.error('Failed to save bookmark.');
+    }
   };
 
-  const toggleLessonCompleted = (lessonId: string) => {
+  const toggleLessonCompleted = async (lessonId: string) => {
     const isCompleted = completedLessonIds.includes(lessonId);
     const updated = isCompleted
       ? completedLessonIds.filter((id) => id !== lessonId)
       : [...completedLessonIds, lessonId];
     setCompletedLessonIds(updated);
     try {
-      localStorage.setItem('apticore_completed_lessons', JSON.stringify(updated));
-    } catch {}
-    toast.success(isCompleted ? 'Marked as uncompleted' : 'Lesson marked as completed! 🎉');
+      await analyticsApi.updateProgress({ completedCourseLessons: updated });
+      toast.success(isCompleted ? 'Marked as uncompleted' : 'Lesson marked as completed');
+    } catch {
+      toast.error('Failed to save lesson progress.');
+    }
   };
 
   // Filtered courses
@@ -91,28 +95,26 @@ export default function CoursesPage() {
   const totalCourses = PRACTICE_COURSES.length;
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="space-y-6 pb-12 font-sans text-[#1D1D1D]">
       {/* 1. Header Banner */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white tracking-tight">
+            <h1 className="font-serif text-2xl sm:text-3xl font-medium text-[#1D1D1D] tracking-tight">
               {t('nav.courses')}
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-accent-50 dark:bg-accent-900/30 text-accent-700 dark:text-accent-300">
+            <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-accent-50 text-accent-700 border border-accent-200">
               {PRACTICE_COURSES.length} Curated Tracks
             </span>
           </div>
-          <p className="text-surface-500 text-sm mt-1">
-            Structured curriculum covering CS fundamentals, modern languages, systems design, and behavioral frameworks.
+          <p className="text-[#6B6B6B] text-sm mt-1">
+            Structured curriculum covering CS fundamentals, programming languages, systems design, and behavioral frameworks.
           </p>
         </div>
 
-        {/* Quick Launch Video Interview */}
         <Button
           onClick={() => navigate('/interview/course-video')}
           leftIcon={<Video size={16} />}
-          className="shadow-sm shadow-accent-600/20"
         >
           {t('nav.courseVideo')}
         </Button>
@@ -121,13 +123,13 @@ export default function CoursesPage() {
       {/* 2. Search & Filter Bar */}
       <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
         <div className="relative w-full sm:w-80">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-surface-400" />
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#929292]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search topics, algorithms, languages..."
-            className="w-full pl-10 pr-4 py-2 rounded-xl text-xs sm:text-sm border border-surface-200 dark:border-navy-700 bg-white dark:bg-navy-900 text-navy-900 dark:text-white placeholder:text-surface-400 focus:outline-none focus:ring-2 focus:ring-accent-500 focus:border-transparent transition-all shadow-xs"
+            className="w-full pl-10 pr-4 py-2 rounded-xl text-xs sm:text-sm border border-[#D4D4D4] bg-white text-[#1D1D1D] placeholder:text-[#929292] focus:outline-none focus:ring-2 focus:ring-accent-600/20 focus:border-accent-600 transition-all"
           />
         </div>
 
@@ -137,10 +139,10 @@ export default function CoursesPage() {
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 selectedCategory === cat
-                  ? 'bg-accent-600 text-white shadow-xs'
-                  : 'bg-white dark:bg-navy-900 text-surface-600 dark:text-surface-300 border border-surface-200 dark:border-navy-700 hover:border-surface-300'
+                  ? 'bg-accent-600 text-white'
+                  : 'bg-white text-[#6B6B6B] border border-[#E5E5E5] hover:border-[#D4D4D4] hover:text-[#1D1D1D]'
               }`}
             >
               {cat}
@@ -159,13 +161,12 @@ export default function CoursesPage() {
             <div
               key={course.id}
               onClick={() => setSelectedCourse(course)}
-              className="bg-white dark:bg-navy-900 rounded-2xl border border-surface-200 dark:border-navy-700 p-5 hover:border-accent-300 dark:hover:border-accent-600 shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group"
+              className="bg-white rounded-2xl border border-[#E5E5E5] p-5 hover:border-[#D4D4D4] shadow-[0_1px_2px_rgba(29,29,29,0.04)] hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group"
             >
               <div>
-                {/* Top badges & Bookmark */}
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-surface-100 dark:bg-navy-800 text-surface-600 dark:text-surface-300 border border-surface-200 dark:border-navy-700">
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[#F7F6F2] text-[#6B6B6B] border border-[#E5E5E5]">
                       {course.category}
                     </span>
                     <Badge
@@ -184,30 +185,28 @@ export default function CoursesPage() {
 
                   <button
                     onClick={(e) => toggleBookmark(course.id, e)}
-                    className="p-1.5 rounded-lg text-surface-400 hover:text-amber-500 hover:bg-surface-100 dark:hover:bg-navy-800 transition-colors"
+                    className="p-1.5 rounded-lg text-[#929292] hover:text-[#B98542] hover:bg-[#F7F6F2] transition-colors"
                     title={isBookmarked ? 'Remove bookmark' : 'Bookmark course'}
                   >
                     <Bookmark
                       size={16}
-                      className={isBookmarked ? 'fill-amber-500 text-amber-500' : ''}
+                      className={isBookmarked ? 'fill-[#B98542] text-[#B98542]' : ''}
                     />
                   </button>
                 </div>
 
-                {/* Course Title & Description */}
-                <h3 className="font-bold text-base text-navy-900 dark:text-white group-hover:text-accent-600 transition-colors line-clamp-1">
+                <h3 className="font-serif font-medium text-base text-[#1D1D1D] group-hover:text-accent-700 transition-colors line-clamp-1">
                   {course.title}
                 </h3>
-                <p className="text-xs text-surface-500 dark:text-surface-400 mt-1.5 line-clamp-3 leading-relaxed">
+                <p className="text-xs text-[#6B6B6B] mt-1.5 line-clamp-3 leading-relaxed">
                   {course.description}
                 </p>
 
-                {/* Tags */}
                 <div className="flex flex-wrap gap-1 mt-3">
                   {course.tags.slice(0, 3).map((tag) => (
                     <span
                       key={tag}
-                      className="text-[10px] px-2 py-0.5 rounded-md bg-surface-50 dark:bg-navy-800 text-surface-500 border border-surface-200/60 dark:border-navy-700/60"
+                      className="text-[10px] px-2 py-0.5 rounded-md bg-[#F7F6F2] text-[#6B6B6B] border border-[#E5E5E5]"
                     >
                       #{tag}
                     </span>
@@ -215,20 +214,19 @@ export default function CoursesPage() {
                 </div>
               </div>
 
-              {/* Progress & Bottom Actions */}
-              <div className="pt-4 mt-4 border-t border-surface-100 dark:border-navy-800">
+              <div className="pt-4 mt-4 border-t border-[#E5E5E5]">
                 <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="text-surface-400 flex items-center gap-1 text-[11px]">
+                  <span className="text-[#929292] flex items-center gap-1 text-[11px]">
                     <Clock size={12} /> ~{course.estimatedHours} hrs • {course.lessons.length} lessons
                   </span>
-                  <span className="font-bold text-navy-800 dark:text-white text-[11px]">
+                  <span className="font-semibold text-[#1D1D1D] text-[11px]">
                     {progress}%
                   </span>
                 </div>
 
-                <div className="w-full bg-surface-100 dark:bg-navy-800 h-1.5 rounded-full overflow-hidden mb-3.5">
+                <div className="w-full bg-[#F1F0EC] h-1.5 rounded-full overflow-hidden mb-3.5">
                   <div
-                    className="bg-accent-600 h-1.5 rounded-full transition-all duration-300"
+                    className="bg-[#A5AD91] h-1.5 rounded-full transition-all duration-300"
                     style={{ width: `${progress}%` }}
                   />
                 </div>
@@ -277,7 +275,7 @@ export default function CoursesPage() {
           <div className="space-y-5">
             <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
               <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-md bg-accent-50 dark:bg-accent-900/30 text-accent-700 dark:text-accent-300 font-semibold">
+                <span className="px-2 py-0.5 rounded-md bg-accent-50 text-accent-700 font-semibold">
                   {selectedCourse.category}
                 </span>
                 <span className="text-surface-400">
@@ -297,7 +295,7 @@ export default function CoursesPage() {
               </Button>
             </div>
 
-            <p className="text-xs text-surface-600 dark:text-surface-300 leading-relaxed">
+            <p className="text-xs text-surface-600 leading-relaxed">
               {selectedCourse.description}
             </p>
 
@@ -312,14 +310,14 @@ export default function CoursesPage() {
                 return (
                   <div
                     key={lesson.id}
-                    className="p-3.5 rounded-xl border border-surface-200 dark:border-navy-700 bg-surface-50/50 dark:bg-navy-800/40 hover:bg-white dark:hover:bg-navy-800 transition-all flex items-start justify-between gap-3"
+                    className="p-3.5 rounded-xl border border-surface-200 bg-surface-50/50 hover:bg-white transition-all flex items-start justify-between gap-3"
                   >
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-accent-600 dark:text-accent-400">
+                        <span className="text-xs font-bold text-accent-600">
                           Lesson {idx + 1}:
                         </span>
-                        <h5 className="font-bold text-sm text-navy-900 dark:text-white">
+                        <h5 className="font-bold text-sm text-navy-900">
                           {lesson.title}
                         </h5>
                       </div>
@@ -331,7 +329,7 @@ export default function CoursesPage() {
                         {lesson.keyConcepts.map((kc) => (
                           <span
                             key={kc}
-                            className="text-[10px] px-2 py-0.5 rounded-md bg-surface-100 dark:bg-navy-700 text-surface-600 dark:text-surface-300"
+                            className="text-[10px] px-2 py-0.5 rounded-md bg-surface-100 text-surface-600"
                           >
                             ✓ {kc}
                           </span>
@@ -348,17 +346,17 @@ export default function CoursesPage() {
                         onClick={() => toggleLessonCompleted(lesson.id)}
                         className={`text-xs px-2.5 py-1 rounded-lg font-medium transition-all flex items-center gap-1.5 ${
                           isCompleted
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400'
-                            : 'bg-white dark:bg-navy-700 text-surface-600 border border-surface-200 dark:border-navy-600 hover:text-navy-900'
+                            ? 'bg-[#EEF5F0] text-[#477A55] border border-[#477A55]/25'
+                            : 'bg-white text-surface-600 border border-surface-200 hover:text-navy-900'
                         }`}
                       >
-                        <CheckCircle2 size={13} className={isCompleted ? 'text-emerald-600' : 'text-surface-400'} />
+                        <CheckCircle2 size={13} className={isCompleted ? 'text-[#477A55]' : 'text-surface-400'} />
                         {isCompleted ? 'Completed' : 'Mark Done'}
                       </button>
 
                       <button
                         onClick={() => setActiveLesson(lesson)}
-                        className="text-xs text-accent-600 dark:text-accent-400 font-semibold hover:underline"
+                        className="text-xs text-accent-600 font-semibold hover:underline"
                       >
                         Read Notes →
                       </button>
@@ -380,7 +378,7 @@ export default function CoursesPage() {
       >
         {activeLesson && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between text-xs text-surface-400 border-b border-surface-100 dark:border-navy-800 pb-2">
+            <div className="flex items-center justify-between text-xs text-surface-400 border-b border-surface-100 pb-2">
               <span>Estimated Reading Time: {activeLesson.durationMinutes} mins</span>
               <button
                 onClick={() => toggleLessonCompleted(activeLesson.id)}
@@ -391,28 +389,28 @@ export default function CoursesPage() {
               </button>
             </div>
 
-            <div className="prose dark:prose-invert max-w-none text-xs sm:text-sm leading-relaxed space-y-3 font-sans">
-              <div className="p-3 bg-surface-50 dark:bg-navy-800 rounded-xl border border-surface-200 dark:border-navy-700">
-                <p className="font-semibold text-navy-800 dark:text-white text-xs mb-1">
+            <div className="prose max-w-none text-xs sm:text-sm leading-relaxed space-y-3 font-sans">
+              <div className="p-3 bg-surface-50 rounded-xl border border-surface-200">
+                <p className="font-semibold text-navy-800 text-xs mb-1">
                   Core Takeaways:
                 </p>
-                <ul className="list-disc list-inside space-y-0.5 text-xs text-surface-600 dark:text-surface-300">
+                <ul className="list-disc list-inside space-y-0.5 text-xs text-surface-600">
                   {activeLesson.keyConcepts.map((c) => (
                     <li key={c}>{c}</li>
                   ))}
                 </ul>
               </div>
 
-              <div className="whitespace-pre-line text-surface-700 dark:text-surface-200">
+              <div className="whitespace-pre-line text-surface-700">
                 {activeLesson.contentMarkdown}
               </div>
 
-              <div className="p-3.5 bg-accent-50/50 dark:bg-accent-950/20 rounded-xl border border-accent-200/50 dark:border-accent-800/40 mt-4">
-                <p className="font-bold text-accent-800 dark:text-accent-300 text-xs mb-1.5 flex items-center gap-1.5">
-                  <Star size={13} className="text-amber-500 fill-amber-500" />
+              <div className="p-3.5 bg-accent-50/50 rounded-xl border border-accent-200/50 mt-4">
+                <p className="font-bold text-accent-800 text-xs mb-1.5 flex items-center gap-1.5">
+                  <Star size={13} className="text-[#B98542] fill-[#B98542]" />
                   Actual Interview Questions from this Lesson:
                 </p>
-                <ul className="space-y-1 text-xs text-navy-800 dark:text-surface-200">
+                <ul className="space-y-1 text-xs text-navy-800">
                   {activeLesson.interviewQuestions.map((iq) => (
                     <li key={iq} className="flex items-start gap-2">
                       <span className="text-accent-600 font-bold">•</span>
@@ -423,7 +421,7 @@ export default function CoursesPage() {
               </div>
             </div>
 
-            <div className="flex justify-end pt-3 border-t border-surface-100 dark:border-navy-800">
+            <div className="flex justify-end pt-3 border-t border-surface-100">
               <Button size="sm" onClick={() => setActiveLesson(null)}>
                 Done Reading
               </Button>

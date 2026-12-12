@@ -12,22 +12,22 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="space-y-1.5">
         {label && (
-          <label htmlFor={inputId} className="block text-xs font-semibold text-[#172033]">
+          <label htmlFor={inputId} className="block text-xs font-medium text-[#1D1D1D]">
             {label}
           </label>
         )}
         <input
           ref={ref}
           id={inputId}
-          className={`w-full px-3.5 py-2 rounded-lg border bg-white text-xs sm:text-sm text-[#172033] placeholder:text-surface-400 transition-colors focus:outline-none focus:ring-2 focus:ring-accent-600/20 focus:border-accent-600 ${
+          className={`w-full px-3.5 py-2 rounded-lg border bg-white text-xs sm:text-sm text-[#1D1D1D] placeholder:text-[#929292] transition-colors focus:outline-none focus:ring-2 focus:ring-[#1D1D1D]/15 focus:border-[#1D1D1D] ${
             error
-              ? 'border-error-600'
-              : 'border-surface-300'
+              ? 'border-[#B94A48]'
+              : 'border-[#E5E5E5]'
           } ${className}`}
           {...props}
         />
-        {error && <p className="text-xs text-error-600 font-medium">{error}</p>}
-        {hint && !error && <p className="text-xs text-surface-500">{hint}</p>}
+        {error && <p className="text-xs text-[#B94A48] font-medium">{error}</p>}
+        {hint && !error && <p className="text-xs text-[#6B6B6B]">{hint}</p>}
       </div>
     );
   }

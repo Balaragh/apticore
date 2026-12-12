@@ -100,7 +100,7 @@ Interactive API docs available at: `http://localhost:5000/api/docs`
 To run backend tests:
 
 ```bash
-npm run test     # Executes 17 integration tests via Vitest & Supertest
+npm run test     # Executes 158 comprehensive integration and security tests
 ```
 
 ### 2. Frontend Setup & Run
@@ -114,6 +114,10 @@ npm run dev      # Starts Vite React dev server on http://localhost:5173
 
 Visit `http://localhost:5173` in your browser.
 
+### 3. Production Deployment (Vercel & Render)
+
+For full production deployment instructions, environment variable checklists, cookie security analysis, and live smoke tests, see [DEPLOYMENT.md](./DEPLOYMENT.md).
+
 ### Default Fictional Development Accounts
 
 - **Candidate**: `alex.johnson@example.com` (Password: `CandidatePass123!`)
@@ -125,8 +129,40 @@ Visit `http://localhost:5173` in your browser.
 ## 🛡️ Architecture & Security Principles
 
 - **Server-Managed Session Cookies**: Session tokens are cryptographically generated, hashed with SHA-256 in MongoDB, and dispatched via `HttpOnly`, `SameSite` cookies with zero storage of tokens in `localStorage`.
+- **Persistent Object Storage**: Resumes are uploaded to AWS S3 or S3-compatible storage (Cloudflare R2, MinIO, Wasabi) with logically scoped keys (`resumes/${userId}/${uuid}.${ext}`), private object access, server-side encryption (`AES256`), and zero credential exposure to the frontend.
+- **Minimal S3 IAM Policy**: Scoped strictly to the application's bucket and prefix using `s3:PutObject`, `s3:GetObject` (which also authorizes HeadObject), and `s3:DeleteObject`.
 - **Private Data Ownership**: All resumes, question generations, interview sessions, and responses enforce rigorous ownership checks.
 - **Binary Magic-Byte File Validation**: Uploaded resumes must pass signature inspection (`%PDF` / `PK\x03\x04`), preventing executable injection.
 - **Confidential Feedback Separation**: Interviewer private internal notes are strictly redacted from candidate-facing feedback endpoints.
 - **Genuine Resume-Grounded Generation**: Interview questions are directly grounded in parsed resume skills and projects, never invented.
 - **Dual-Layer Signalling**: Live video interviews negotiate WebRTC peer connections via Socket.IO across independent devices, with local BroadcastChannel fallback.
+
+---
+
+## ☁️ Persistent Object Storage & Minimal AWS IAM Policy
+
+In production environments (e.g., Render), resumes are persisted in a private AWS S3 bucket or S3-compatible object store (Cloudflare R2, MinIO, Wasabi, Backblaze B2).
+
+### Minimal Object Storage IAM Policy
+
+The application requires minimal object permissions scoped strictly to the application's private bucket and the `resumes/*` object prefix:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AptiCoreResumePrefixAccess",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::<your-bucket-name>/resumes/*"
+    }
+  ]
+}
+```
+
+> **Security Note on S3 HeadObject**: In AWS IAM, `s3:HeadObject` is **not** an IAM action. The S3 `HeadObject` API operation is authorized exclusively via `s3:GetObject`. The policy above provides the minimal permissions required for upload (`PutObject`), download & metadata check (`GetObject`), and user-initiated deletion (`DeleteObject`), without granting bucket-level listing (`s3:ListBucket`) or public access.

@@ -5,7 +5,8 @@ import {
   Brain, Clock, AlertTriangle, CheckCircle2, ChevronRight, ChevronLeft,
   RotateCcw, Award, Check, Bookmark, Flag, Filter, ArrowRight,
   Flame, Calendar, Sparkles, Target, Zap, BarChart3, Code2, BookOpen,
-  Layers, RefreshCw, AlertCircle, HelpCircle, Play, ShieldCheck, Compass
+  Layers, RefreshCw, AlertCircle, HelpCircle, Play, ShieldCheck, Compass,
+  TrendingUp, Lightbulb
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +23,8 @@ import {
   type AptitudeDashboardResponse,
   type PracticeQuestionItem,
   type SubmitPracticeResponse,
+  type AnswerFeedbackResponse,
+  type SessionFinishResponse,
 } from '@/services/aptitude.api';
 import toast from 'react-hot-toast';
 
@@ -34,45 +37,45 @@ const DOMAIN_META: Record<
 > = {
   'Quantitative Aptitude': {
     icon: Target,
-    color: 'text-blue-600',
-    bgColor: 'bg-blue-50',
-    borderColor: 'border-blue-200',
-    shortDesc: 'Arithmetic, Algebra, Percentages, Time & Speed, Profit & Loss',
+    color: 'text-[#1D1D1D]',
+    bgColor: 'bg-[#F5F6F1]',
+    borderColor: 'border-[#D9DEC9]',
+    shortDesc: 'Arithmetic, Speed & Distance, Work, Percentages, Profit & Loss',
   },
   'Logical Reasoning': {
     icon: Brain,
-    color: 'text-purple-600',
-    bgColor: 'bg-purple-50',
-    borderColor: 'border-purple-200',
-    shortDesc: 'Syllogisms, Blood Relations, Number Series, Critical Logic',
+    color: 'text-[#1D1D1D]',
+    bgColor: 'bg-[#F1F0EC]',
+    borderColor: 'border-[#E5E5E5]',
+    shortDesc: 'Syllogisms, Blood Relations, Number Series, Critical Logic, Clocks',
   },
   'Verbal Ability': {
     icon: BookOpen,
-    color: 'text-emerald-600',
-    bgColor: 'bg-emerald-50',
-    borderColor: 'border-emerald-200',
-    shortDesc: 'Grammar, Vocabulary, Synonyms, Antonyms, Sentence Correction',
+    color: 'text-[#477A55]',
+    bgColor: 'bg-[#EEF5F0]',
+    borderColor: 'border-[#477A55]/25',
+    shortDesc: 'Reading Comprehension, Grammar, Antonyms, Voice, Conjunctions',
   },
   'Data Interpretation': {
     icon: BarChart3,
-    color: 'text-amber-600',
-    bgColor: 'bg-amber-50',
-    borderColor: 'border-amber-200',
-    shortDesc: 'Pie Charts, Bar Graphs, Tables, Data Sufficiency, Caselets',
+    color: 'text-[#B98542]',
+    bgColor: 'bg-[#FBF5EC]',
+    borderColor: 'border-[#B98542]/25',
+    shortDesc: 'Pie Charts, Stacked Bars, Histograms, Latency Percentiles, Caselets',
   },
   'Programming Fundamentals': {
     icon: Code2,
-    color: 'text-indigo-600',
-    bgColor: 'bg-indigo-50',
-    borderColor: 'border-indigo-200',
-    shortDesc: 'DSA, Algorithms, OOP, Memory Management, Bit Manipulation',
+    color: 'text-[#1D1D1D]',
+    bgColor: 'bg-[#F1F0EC]',
+    borderColor: 'border-[#E5E5E5]',
+    shortDesc: 'DSA, Big-O Complexity, BST Inorder, Memory GC, Concurrency Mutex',
   },
   'Technical MCQs': {
     icon: Layers,
-    color: 'text-rose-600',
-    bgColor: 'bg-rose-50',
-    borderColor: 'border-rose-200',
-    shortDesc: 'Operating Systems, DBMS, ACID, Computer Networks, System Design',
+    color: 'text-[#6B6B6B]',
+    bgColor: 'bg-[#F7F6F2]',
+    borderColor: 'border-[#D4D4D4]',
+    shortDesc: 'OS Deadlocks, ACID, TCP/UDP, B+ Trees, HTTP Status Codes, Raft',
   },
 };
 
@@ -95,22 +98,28 @@ export default function AptitudePage() {
   const [selectedCount, setSelectedCount] = useState<number>(5);
   const [durationMinutes, setDurationMinutes] = useState<number>(15);
   const [isTimed, setIsTimed] = useState<boolean>(true);
+  const [isReviewMode, setIsReviewMode] = useState<boolean>(false);
   const [showConfigModal, setShowConfigModal] = useState<boolean>(false);
   const [isLaunchingPractice, setIsLaunchingPractice] = useState<boolean>(false);
 
   // ─── Active Practice Runner State ──────────────────────────────────────────
+  const [sessionId, setSessionId] = useState<string>('');
   const [practiceQuestions, setPracticeQuestions] = useState<PracticeQuestionItem[]>([]);
   const [currentIdx, setCurrentIdx] = useState<number>(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
+  const [evaluatedAnswers, setEvaluatedAnswers] = useState<Record<string, AnswerFeedbackResponse>>({});
   const [flaggedForReview, setFlaggedForReview] = useState<Record<string, boolean>>({});
   const [secondsLeft, setSecondsLeft] = useState<number>(15 * 60);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [isEvaluatingQuestion, setIsEvaluatingQuestion] = useState<boolean>(false);
   const [isExhausted, setIsExhausted] = useState<boolean>(false);
   const [exhaustedMessage, setExhaustedMessage] = useState<string>('');
   const [showConfirmSubmit, setShowConfirmSubmit] = useState<boolean>(false);
+  const [showAbandonModal, setShowAbandonModal] = useState<boolean>(false);
 
   // ─── Results State ─────────────────────────────────────────────────────────
-  const [resultsData, setResultsData] = useState<SubmitPracticeResponse | null>(null);
+  const [resultsData, setResultsData] = useState<SessionFinishResponse | null>(null);
+  const [liveStreak, setLiveStreak] = useState<{ currentStreak: number; longestStreak: number } | null>(null);
 
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -140,23 +149,27 @@ export default function AptitudePage() {
     setSelectedCount(5);
     setDurationMinutes(15);
     setIsTimed(true);
+    setIsReviewMode(false);
     setShowConfigModal(true);
   };
 
-  const handleStartPractice = async () => {
+  const handleStartPractice = async (overrideReviewMode?: boolean) => {
     setIsLaunchingPractice(true);
+    const reviewModeActive = overrideReviewMode !== undefined ? overrideReviewMode : isReviewMode;
+
     try {
-      const res = await aptitudeApi.getQuestions({
+      const res = await aptitudeApi.startSession({
         domain: selectedDomain,
         difficulty: selectedDifficulty,
-        count: selectedCount,
+        questionCount: selectedCount,
+        isReviewMode: reviewModeActive,
       });
 
       if (res.exhausted || res.questions.length === 0) {
         setIsExhausted(true);
         setExhaustedMessage(
           res.message ||
-            `You have answered all available verified questions in ${selectedDomain}.`
+            `You have answered all available questions in ${selectedDomain}.`
         );
         setShowConfigModal(false);
         setView('practice');
@@ -164,14 +177,22 @@ export default function AptitudePage() {
       }
 
       setIsExhausted(false);
+      setSessionId(res.session?.id || '');
       setPracticeQuestions(res.questions);
       setCurrentIdx(0);
       setSelectedAnswers({});
+      setEvaluatedAnswers({});
       setFlaggedForReview({});
+      setIsReviewMode(res.isReviewMode);
       setSecondsLeft(durationMinutes * 60);
       setShowConfigModal(false);
       setView('practice');
-      toast.success(`Started ${selectedDomain} daily practice! (${res.questions.length} questions)`);
+
+      toast.success(
+        reviewModeActive
+          ? `Started Review Mode in ${selectedDomain} (${res.questions.length} questions)`
+          : `Started ${selectedDomain} daily practice! (${res.questions.length} unseen questions)`
+      );
     } catch (err: any) {
       console.error('Error starting practice:', err);
       toast.error(err.message || 'Failed to retrieve practice questions.');
@@ -201,10 +222,11 @@ export default function AptitudePage() {
     };
   }, [view, isTimed, isExhausted]);
 
-  // ─── Answer Navigation ─────────────────────────────────────────────────────
+  // ─── Answer Selection ──────────────────────────────────────────────────────
   const handleSelectOption = (optionIdx: number) => {
     const q = practiceQuestions[currentIdx];
     if (!q) return;
+    // If already evaluated for this question, allow change only before submission
     setSelectedAnswers((prev) => ({ ...prev, [q.id]: optionIdx }));
   };
 
@@ -217,6 +239,10 @@ export default function AptitudePage() {
   const handleClearResponse = () => {
     const q = practiceQuestions[currentIdx];
     if (!q) return;
+    if (evaluatedAnswers[q.id]) {
+      toast('Answer has already been submitted for grading.');
+      return;
+    }
     setSelectedAnswers((prev) => {
       const copy = { ...prev };
       delete copy[q.id];
@@ -224,39 +250,105 @@ export default function AptitudePage() {
     });
   };
 
-  // ─── Submit Practice Answers to Backend ────────────────────────────────────
+  // ─── Check / Submit Individual Answer Live ─────────────────────────────────
+  const handleSubmitSingleAnswer = async () => {
+    const q = practiceQuestions[currentIdx];
+    if (!q || !sessionId) return;
+    const selectedOption = selectedAnswers[q.id];
+    if (selectedOption === undefined) {
+      toast.error('Please select an option before checking.');
+      return;
+    }
+
+    setIsEvaluatingQuestion(true);
+    try {
+      const feedback = await aptitudeApi.submitAnswer(sessionId, {
+        questionId: q.id,
+        selectedOption,
+        timeSpentSeconds: 30,
+      });
+
+      setEvaluatedAnswers((prev) => ({ ...prev, [q.id]: feedback }));
+      setLiveStreak(feedback.streak);
+
+      if (feedback.isCorrect) {
+        toast.success('Correct answer! +1 point');
+      } else {
+        toast.error('Incorrect. Check the explanation below.');
+      }
+    } catch (err: any) {
+      console.error('Error grading answer:', err);
+      toast.error(err.message || 'Failed to grade answer.');
+    } finally {
+      setIsEvaluatingQuestion(false);
+    }
+  };
+
+  // ─── Finish Practice Session and Fetch Report ──────────────────────────────
   const handleFinalSubmit = async () => {
     if (timerRef.current) clearInterval(timerRef.current);
     setShowConfirmSubmit(false);
     setIsSubmitting(true);
 
     try {
-      const answersPayload = practiceQuestions.map((q) => ({
-        questionId: q.id,
-        selectedOption: selectedAnswers[q.id] !== undefined ? selectedAnswers[q.id] : -1,
-        timeSpentSeconds: 30,
-      }));
+      if (!sessionId) {
+        // Fallback to legacy batch submit if sessionId is missing
+        const answersPayload = practiceQuestions.map((q) => ({
+          questionId: q.id,
+          selectedOption: selectedAnswers[q.id] !== undefined ? selectedAnswers[q.id] : -1,
+          timeSpentSeconds: 30,
+        }));
 
-      const response = await aptitudeApi.submitPractice({
-        domain: selectedDomain,
-        answers: answersPayload,
-      });
+        const legacyResp = await aptitudeApi.submitPractice({
+          domain: selectedDomain,
+          answers: answersPayload,
+        });
 
-      setResultsData(response);
-      setView('results');
-
-      if (response.streak.isStreakExtendedToday) {
-        toast.success(
-          `🔥 Streak Extended! You are now on a ${response.streak.currentStreak}-day streak in ${selectedDomain}!`,
-          { duration: 5000 }
-        );
-      } else if (response.dailyGoalAchieved) {
-        toast.success(`🎯 Daily practice goal achieved in ${selectedDomain}!`);
-      } else {
-        toast.success('Practice session submitted and saved to your history!');
+        // Adapt legacy response to SessionFinishResponse
+        setResultsData({
+          session: null,
+          summary: {
+            totalQuestions: legacyResp.totalAnswered,
+            attemptedCount: legacyResp.totalAnswered,
+            correctCount: legacyResp.correctCount,
+            incorrectCount: legacyResp.totalAnswered - legacyResp.correctCount,
+            accuracy: legacyResp.percentage,
+            score: legacyResp.correctCount,
+            totalTimeSeconds: 150,
+            domain: legacyResp.domain,
+            difficulty: selectedDifficulty,
+            topicBreakdown: [],
+            recommendations: ['Great effort! Review the detailed solutions below.'],
+          },
+          review: legacyResp.results,
+        });
+        setLiveStreak(legacyResp.streak);
+        setView('results');
+        loadDashboard();
+        return;
       }
 
-      // Refresh background dashboard data
+      // Submit any remaining un-evaluated answers first
+      for (const q of practiceQuestions) {
+        if (!evaluatedAnswers[q.id] && selectedAnswers[q.id] !== undefined) {
+          try {
+            await aptitudeApi.submitAnswer(sessionId, {
+              questionId: q.id,
+              selectedOption: selectedAnswers[q.id],
+              timeSpentSeconds: 20,
+            });
+          } catch {
+            // Non-fatal, finish session will grade unattempted questions
+          }
+        }
+      }
+
+      // Finish session on server
+      const finishResp = await aptitudeApi.finishSession(sessionId);
+      setResultsData(finishResp);
+      setView('results');
+
+      toast.success('Practice session finished! Your results and streaks are saved.');
       loadDashboard();
     } catch (err: any) {
       console.error('Submission error:', err);
@@ -269,7 +361,7 @@ export default function AptitudePage() {
   // ─── Reset Domain History (if exhausted) ───────────────────────────────────
   const handleResetHistory = async (domain: AptitudeDomain) => {
     const confirm = window.confirm(
-      `Resetting question history for ${domain} will allow you to practice all ${domain} questions again.\n\nYour streak and stats will remain preserved. Continue?`
+      `Resetting question history for ${domain} will allow you to practice all ${domain} questions again as unseen.\n\nYour streak and historical stats will remain preserved. Continue?`
     );
     if (!confirm) return;
 
@@ -292,6 +384,7 @@ export default function AptitudePage() {
   };
 
   const currentQ = practiceQuestions[currentIdx];
+  const currentFeedback = currentQ ? evaluatedAnswers[currentQ.id] : undefined;
   const answeredCount = Object.keys(selectedAnswers).length;
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -299,7 +392,7 @@ export default function AptitudePage() {
   // ───────────────────────────────────────────────────────────────────────────
   if (view === 'dashboard') {
     return (
-      <div className="space-y-6 pb-12 font-sans text-[#172033] max-w-7xl mx-auto">
+      <div className="space-y-6 pb-12 font-sans text-[#1D1D1D] max-w-7xl mx-auto">
         {/* ── 1. HEADER BAR ── */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -308,11 +401,11 @@ export default function AptitudePage() {
                 <Brain size={22} />
               </span>
               <div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#172033]">
-                  Daily Aptitude & Streaks
+                <h1 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-[#1D1D1D]">
+                  Aptitude Practice & Daily Streaks
                 </h1>
-                <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
-                  Independent domain streaks, strict no-repeat verified question banks, and daily practice targets.
+                <p className="text-xs sm:text-sm text-[#6B6B6B] mt-0.5">
+                  Six domain question banks, guaranteed no repeated questions, and independent daily streaks.
                 </p>
               </div>
             </div>
@@ -322,7 +415,7 @@ export default function AptitudePage() {
             <button
               onClick={() => loadDashboard()}
               disabled={isLoadingDashboard}
-              className="p-2.5 rounded-xl border border-[#E2E8F0] bg-white text-[#64748B] hover:text-[#172033] hover:border-accent-300 transition-all shadow-xs flex items-center gap-1.5 text-xs font-semibold"
+              className="p-2.5 rounded-xl border border-[#E5E5E5] bg-white text-[#6B6B6B] hover:text-[#1D1D1D] hover:border-accent-300 transition-all shadow-xs flex items-center gap-1.5 text-xs font-semibold"
               title="Refresh Streak Data"
             >
               <RefreshCw size={14} className={isLoadingDashboard ? 'animate-spin' : ''} />
@@ -340,23 +433,23 @@ export default function AptitudePage() {
 
         {/* ── 2. HERO STREAK & GOAL SUMMARY CARD ── */}
         {dashboardData && (
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-xs space-y-6">
+          <div className="bg-white rounded-2xl border border-[#E5E5E5] p-6 shadow-xs space-y-6">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               {/* Left Column: Streaks */}
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-600 border border-amber-500/20 flex items-center gap-1">
-                    <Flame size={13} className="text-amber-500 fill-amber-500" />
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#FBF5EC]0/10 text-[#B98542] border border-amber-500/20 flex items-center gap-1">
+                    <Flame size={13} className="text-[#B98542] fill-amber-500" />
                     Daily Streak Engine
                   </span>
-                  <span className="text-xs text-[#64748B]">
-                    Timezone: <strong className="text-[#172033]">{dashboardData.timezone}</strong>
+                  <span className="text-xs text-[#6B6B6B]">
+                    Timezone: <strong className="text-[#1D1D1D]">{dashboardData.timezone}</strong>
                   </span>
                 </div>
-                <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#172033] flex items-center gap-3">
+                <h2 className="font-serif text-xl sm:text-2xl font-medium tracking-tight text-[#1D1D1D] flex items-center gap-3">
                   <span>
                     Highest Active Streak:{' '}
-                    <span className="text-accent-600 font-black">
+                    <span className="text-accent-600 font-serif font-medium">
                       {dashboardData.overall.maxActiveStreak} Days
                     </span>
                   </span>
@@ -366,43 +459,43 @@ export default function AptitudePage() {
                     </span>
                   )}
                 </h2>
-                <p className="text-xs text-[#64748B] max-w-xl">
-                  Each aptitude domain tracks its daily streak independently. Complete the daily goal in a domain to extend that domain’s streak.
+                <p className="text-xs text-[#6B6B6B] max-w-xl">
+                  Each aptitude domain tracks its daily streak independently. Submitting at least one answer in a day extends your streak on consecutive calendar days.
                 </p>
               </div>
 
               {/* Right Column: Today’s Progress Metrics */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 shrink-0">
-                <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center min-w-30">
-                  <span className="text-[10px] uppercase font-bold text-[#64748B]">Today's Questions</span>
-                  <p className="text-lg font-black text-[#172033] mt-0.5">
+                <div className="p-3.5 rounded-xl bg-[#F7F6F2] border border-[#E5E5E5] text-center min-w-30">
+                  <span className="text-[10px] uppercase font-bold text-[#6B6B6B]">Today's Questions</span>
+                  <p className="text-lg font-serif font-medium text-[#1D1D1D] mt-0.5">
                     {dashboardData.overall.todayQuestionsCompleted}
                   </p>
                   <span className="text-[10px] text-accent-600 font-semibold">Answered Today</span>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center min-w-30">
-                  <span className="text-[10px] uppercase font-bold text-[#64748B]">Total Solved</span>
-                  <p className="text-lg font-black text-emerald-600 mt-0.5">
+                <div className="p-3.5 rounded-xl bg-[#F7F6F2] border border-[#E5E5E5] text-center min-w-30">
+                  <span className="text-[10px] uppercase font-bold text-[#6B6B6B]">Total Solved</span>
+                  <p className="text-lg font-serif font-medium text-[#477A55] mt-0.5">
                     {dashboardData.overall.totalAnswered}
                   </p>
-                  <span className="text-[10px] text-[#64748B]">No-Repeat Unique</span>
+                  <span className="text-[10px] text-[#6B6B6B]">No-Repeat Unique</span>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center min-w-30 col-span-2 sm:col-span-1">
-                  <span className="text-[10px] uppercase font-bold text-[#64748B]">All-Time Record</span>
-                  <p className="text-lg font-black text-amber-600 mt-0.5">
+                <div className="p-3.5 rounded-xl bg-[#F7F6F2] border border-[#E5E5E5] text-center min-w-30 col-span-2 sm:col-span-1">
+                  <span className="text-[10px] uppercase font-bold text-[#6B6B6B]">All-Time Record</span>
+                  <p className="text-lg font-serif font-medium text-[#B98542] mt-0.5">
                     {dashboardData.overall.maxLongestStreak} Days
                   </p>
-                  <span className="text-[10px] text-[#64748B]">Longest Streak</span>
+                  <span className="text-[10px] text-[#6B6B6B]">Longest Streak</span>
                 </div>
               </div>
             </div>
 
             {/* Overall Practice Days Heatmap Bar */}
-            <div className="pt-4 border-t border-[#E2E8F0] space-y-2">
+            <div className="pt-4 border-t border-[#E5E5E5] space-y-2">
               <div className="flex items-center justify-between text-xs font-semibold">
-                <span className="text-[#64748B] flex items-center gap-1.5">
+                <span className="text-[#6B6B6B] flex items-center gap-1.5">
                   <Calendar size={14} className="text-accent-600" />
                   Practice Activity Calendar (Last 14 Days)
                 </span>
@@ -429,13 +522,13 @@ export default function AptitudePage() {
                         hasPracticed
                           ? 'bg-accent-600 text-white border-accent-600 font-bold shadow-xs'
                           : isToday
-                          ? 'bg-amber-50 text-amber-700 border-amber-300 font-semibold ring-1 ring-amber-400'
-                          : 'bg-[#F8FAFC] text-[#64748B] border-[#E2E8F0]'
+                          ? 'bg-[#FBF5EC] text-[#B98542] border-[#B98542]/35 font-semibold ring-1 ring-amber-400'
+                          : 'bg-[#F7F6F2] text-[#6B6B6B] border-[#E5E5E5]'
                       }`}
                       title={`${dateStr}: ${hasPracticed ? 'Practiced' : 'No activity'}`}
                     >
                       <div className="text-[9px] uppercase tracking-wider opacity-80">{monthName}</div>
-                      <div className="text-sm font-black mt-0.5">{dayNum}</div>
+                      <div className="text-sm font-serif font-medium mt-0.5">{dayNum}</div>
                       <div className="text-[8px] mt-0.5 truncate font-medium">
                         {isToday ? (hasPracticed ? 'Done' : 'Today') : hasPracticed ? 'Active' : '-'}
                       </div>
@@ -451,120 +544,86 @@ export default function AptitudePage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold tracking-tight text-[#172033]">
-                Domain Practice & Streaks
-              </h2>
-              <p className="text-xs text-[#64748B]">
-                Choose any domain to practice. Each domain maintains its own isolated daily streak and question history.
+              <h3 className="font-serif font-medium text-lg text-[#1D1D1D]">
+                Aptitude Domains & Modules
+              </h3>
+              <p className="text-xs text-[#6B6B6B]">
+                Independent progress, question history, and daily streaks across each subject area.
               </p>
             </div>
           </div>
 
           {isLoadingDashboard ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="h-64 rounded-2xl bg-white border border-[#E2E8F0] animate-pulse p-6" />
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="h-64 rounded-2xl bg-white border border-[#E5E5E5] animate-pulse p-5"
+                />
               ))}
             </div>
-          ) : dashboardError ? (
-            <div className="p-8 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-center space-y-3">
-              <AlertCircle size={28} className="mx-auto text-rose-500" />
-              <p className="text-sm font-bold">{dashboardError}</p>
-              <Button onClick={() => loadDashboard()} size="sm" variant="outline">
-                Retry Connection
-              </Button>
-            </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {dashboardData?.domains.map((dom) => {
-                const meta = DOMAIN_META[dom.domain] || {
-                  icon: Target,
-                  color: 'text-accent-600',
-                  bgColor: 'bg-accent-50',
-                  borderColor: 'border-accent-200',
-                  shortDesc: 'Aptitude Practice Domain',
-                };
-                const IconComponent = meta.icon;
-                const goalPercent = Math.min(
-                  100,
-                  Math.round((dom.todayQuestionsCompleted / dom.dailyGoal) * 100)
-                );
+                const meta = DOMAIN_META[dom.domain];
+                const Icon = meta.icon;
 
                 return (
                   <motion.div
                     key={dom.domain}
-                    whileHover={{ y: -3 }}
-                    transition={{ duration: 0.2 }}
-                    className="bg-white rounded-2xl border border-[#E2E8F0] hover:border-accent-600 shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group"
+                    whileHover={{ y: -2 }}
+                    className="bg-white rounded-2xl border border-[#E5E5E5] hover:border-accent-600 shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group"
                   >
-                    {/* Card Header Banner */}
-                    <div className="p-5 border-b border-[#E2E8F0] space-y-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className={`w-11 h-11 rounded-xl ${meta.bgColor} ${meta.color} flex items-center justify-center border ${meta.borderColor} shadow-xs`}>
-                          <IconComponent size={22} />
-                        </div>
-
-                        <div className="flex flex-col items-end gap-1">
-                          {/* Streak Pill */}
-                          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold ${
-                            dom.currentStreak > 0
-                              ? 'bg-amber-500 text-white shadow-xs'
-                              : 'bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0]'
-                          }`}>
-                            <Flame size={13} className={dom.currentStreak > 0 ? 'fill-white' : 'text-[#64748B]'} />
-                            <span>{dom.currentStreak} Day{dom.currentStreak !== 1 ? 's' : ''} Streak</span>
-                          </div>
-                          <span className="text-[10px] text-[#64748B]">Best: {dom.longestStreak} Days</span>
-                        </div>
-                      </div>
-
-                      <div>
-                        <h3 className="text-base font-bold text-[#172033] group-hover:text-accent-600 transition-colors">
-                          {dom.domain}
-                        </h3>
-                        <p className="text-xs text-[#64748B] mt-0.5 line-clamp-1">
-                          {meta.shortDesc}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Card Body: Progress & Accuracy */}
                     <div className="p-5 space-y-4">
-                      {/* Daily Goal Status */}
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-[#172033] flex items-center gap-1">
-                            {dom.isCompletedToday ? (
-                              <span className="text-emerald-600 flex items-center gap-1 font-bold">
-                                <CheckCircle2 size={13} /> Today's Goal Met!
-                              </span>
-                            ) : (
-                              <span>Daily Goal: {dom.todayQuestionsCompleted} / {dom.dailyGoal} questions</span>
-                            )}
-                          </span>
-                          <span className="text-[#64748B] font-mono">{goalPercent}%</span>
+                      {/* Top Bar: Icon, Name & Streak */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${meta.bgColor} ${meta.color} border ${meta.borderColor}`}
+                          >
+                            <Icon size={22} />
+                          </div>
+                          <div>
+                            <h4 className="font-bold text-sm text-[#1D1D1D] group-hover:text-accent-600 transition-colors">
+                              {dom.domain}
+                            </h4>
+                            <p className="text-[11px] text-[#6B6B6B] line-clamp-1 mt-0.5">
+                              {meta.shortDesc}
+                            </p>
+                          </div>
                         </div>
-                        <ProgressBar
-                          value={goalPercent}
-                          color={dom.isCompletedToday ? 'success' : 'accent'}
-                          size="sm"
-                        />
+
+                        {/* Domain Streak Pill */}
+                        <div
+                          className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-serif font-medium shrink-0 ${
+                            dom.currentStreak > 0
+                              ? 'bg-[#FBF5EC]0/10 text-[#B98542] border border-amber-500/20'
+                              : 'bg-[#F7F6F2] text-[#6B6B6B] border border-[#E5E5E5]'
+                          }`}
+                          title={`Current Streak: ${dom.currentStreak} Days | Best: ${dom.longestStreak} Days`}
+                        >
+                          <Flame
+                            size={14}
+                            className={dom.currentStreak > 0 ? 'fill-amber-500 text-[#B98542]' : 'text-[#6B6B6B]'}
+                          />
+                          <span>{dom.currentStreak}d</span>
+                        </div>
                       </div>
 
-                      {/* Stat Metrics Row */}
-                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#E2E8F0]/70 text-xs">
-                        <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                          <span className="text-[10px] text-[#64748B] uppercase font-bold block">Solved</span>
-                          <span className="text-sm font-black text-[#172033]">
+                      {/* Domain Stats Grid */}
+                      <div className="grid grid-cols-2 gap-2 text-center pt-1">
+                        <div className="p-2.5 rounded-xl bg-[#F7F6F2] border border-[#E5E5E5]">
+                          <span className="text-[10px] text-[#6B6B6B] uppercase font-bold block">Answered</span>
+                          <span className="text-sm font-serif font-medium text-[#1D1D1D]">
                             {dom.totalAnswered}{' '}
-                            <span className="text-[10px] font-normal text-[#64748B]">
+                            <span className="text-[10px] font-normal text-[#6B6B6B]">
                               / {dom.totalAvailable}
                             </span>
                           </span>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                          <span className="text-[10px] text-[#64748B] uppercase font-bold block">Accuracy</span>
-                          <span className="text-sm font-black text-emerald-600">
+                        <div className="p-2.5 rounded-xl bg-[#F7F6F2] border border-[#E5E5E5]">
+                          <span className="text-[10px] text-[#6B6B6B] uppercase font-bold block">Accuracy</span>
+                          <span className="text-sm font-serif font-medium text-[#477A55]">
                             {dom.accuracy}%
                           </span>
                         </div>
@@ -572,13 +631,13 @@ export default function AptitudePage() {
 
                       {/* Un-answered Questions Tag */}
                       <div className="flex items-center justify-between text-xs pt-1">
-                        <span className="text-[11px] text-[#64748B]">
+                        <span className="text-[11px] text-[#6B6B6B]">
                           {dom.remainingQuestions > 0 ? (
                             <span className="text-accent-600 font-semibold">
                               • {dom.remainingQuestions} un-answered questions
                             </span>
                           ) : (
-                            <span className="text-emerald-600 font-semibold">
+                            <span className="text-[#477A55] font-semibold">
                               ✓ Bank completed!
                             </span>
                           )}
@@ -596,17 +655,17 @@ export default function AptitudePage() {
                     </div>
 
                     {/* Card Footer Action */}
-                    <div className="p-4 bg-[#F8FAFC] border-t border-[#E2E8F0]">
+                    <div className="p-4 bg-[#F7F6F2] border-t border-[#E5E5E5]">
                       <Button
                         onClick={() => handleOpenConfig(dom.domain)}
                         className={`w-full text-xs font-semibold py-2 shadow-xs justify-center ${
                           dom.isCompletedToday
-                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                            ? 'bg-[#477A55] hover:bg-emerald-700 text-white'
                             : 'bg-accent-600 hover:bg-accent-700 text-white'
                         }`}
                         rightIcon={<ArrowRight size={14} />}
                       >
-                        {dom.isCompletedToday ? 'Practice Extra Sets' : 'Continue Practice'}
+                        {dom.isCompletedToday ? 'Practice Extra Sets' : 'Start Practice'}
                       </Button>
                     </div>
                   </motion.div>
@@ -623,14 +682,14 @@ export default function AptitudePage() {
           title={`Practice: ${selectedDomain}`}
           size="md"
         >
-          <div className="space-y-5 p-1 font-sans text-[#172033]">
-            <p className="text-xs text-[#64748B]">
-              Configure your daily practice session. Every question is guaranteed to be previously un-answered for your account.
+          <div className="space-y-5 p-1 font-sans text-[#1D1D1D]">
+            <p className="text-xs text-[#6B6B6B]">
+              Configure your daily practice session. Every question is guaranteed to be unseen for your account in this domain.
             </p>
 
             {/* Difficulty Selector */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#64748B] mb-2">
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#6B6B6B] mb-2">
                 1. Select Difficulty Level
               </label>
               <div className="grid grid-cols-4 gap-2">
@@ -642,7 +701,7 @@ export default function AptitudePage() {
                     className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all ${
                       selectedDifficulty === diff
                         ? 'bg-accent-600 text-white border-accent-600 shadow-xs'
-                        : 'bg-white border-[#E2E8F0] text-[#172033] hover:border-accent-300'
+                        : 'bg-white border-[#E5E5E5] text-[#1D1D1D] hover:border-accent-300'
                     }`}
                   >
                     {diff}
@@ -653,7 +712,7 @@ export default function AptitudePage() {
 
             {/* Question Count Selector */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#64748B] mb-2">
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#6B6B6B] mb-2">
                 2. Number of Questions
               </label>
               <div className="grid grid-cols-4 gap-2">
@@ -665,7 +724,7 @@ export default function AptitudePage() {
                     className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all ${
                       selectedCount === num
                         ? 'bg-accent-600 text-white border-accent-600 shadow-xs'
-                        : 'bg-white border-[#E2E8F0] text-[#172033] hover:border-accent-300'
+                        : 'bg-white border-[#E5E5E5] text-[#1D1D1D] hover:border-accent-300'
                     }`}
                   >
                     {num} Qs
@@ -675,9 +734,9 @@ export default function AptitudePage() {
             </div>
 
             {/* Timer Options */}
-            <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">
+            <div className="p-3.5 rounded-xl bg-[#F7F6F2] border border-[#E5E5E5] space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#172033] flex items-center gap-1.5">
+                <span className="text-xs font-bold text-[#1D1D1D] flex items-center gap-1.5">
                   <Clock size={15} className="text-accent-600" />
                   Timed Exam Mode
                 </span>
@@ -685,17 +744,17 @@ export default function AptitudePage() {
                   type="checkbox"
                   checked={isTimed}
                   onChange={(e) => setIsTimed(e.target.checked)}
-                  className="rounded border-[#E2E8F0] text-accent-600 focus:ring-accent-500 h-4 w-4"
+                  className="rounded border-[#E5E5E5] text-accent-600 focus:ring-accent-500 h-4 w-4"
                 />
               </div>
 
               {isTimed && (
                 <div className="flex items-center gap-3 pt-1">
-                  <span className="text-xs text-[#64748B] shrink-0">Duration:</span>
+                  <span className="text-xs text-[#6B6B6B] shrink-0">Duration:</span>
                   <select
                     value={durationMinutes}
                     onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                    className="w-full px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold focus:outline-none"
+                    className="w-full px-3 py-1.5 rounded-lg border border-[#E5E5E5] bg-white text-xs font-semibold focus:outline-none"
                   >
                     <option value={10}>10 Minutes (Rapid Drill)</option>
                     <option value={15}>15 Minutes (Standard Speed)</option>
@@ -708,12 +767,12 @@ export default function AptitudePage() {
             {/* Launch Action */}
             <div className="pt-2">
               <Button
-                onClick={handleStartPractice}
+                onClick={() => handleStartPractice(false)}
                 disabled={isLaunchingPractice}
                 className="w-full bg-accent-600 hover:bg-accent-700 text-white shadow-xs py-2.5 font-bold text-xs"
                 rightIcon={isLaunchingPractice ? <RefreshCw size={15} className="animate-spin" /> : <Play size={15} />}
               >
-                {isLaunchingPractice ? 'Fetching New Questions...' : `Start ${selectedDomain} Practice`}
+                {isLaunchingPractice ? 'Fetching Eligible Questions...' : `Start ${selectedDomain} Practice`}
               </Button>
             </div>
           </div>
@@ -730,30 +789,37 @@ export default function AptitudePage() {
     if (isExhausted) {
       return (
         <div className="max-w-2xl mx-auto py-12 px-4 font-sans text-center space-y-6">
-          <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto shadow-xs">
+          <div className="w-16 h-16 rounded-2xl bg-[#EEF5F0] text-[#477A55] border border-[#477A55]/25 flex items-center justify-center mx-auto shadow-xs">
             <Award size={36} />
           </div>
 
           <div className="space-y-2">
-            <h2 className="text-2xl font-extrabold text-[#172033] tracking-tight">
+            <h2 className="font-serif text-2xl font-medium text-[#1D1D1D] tracking-tight">
               Aptitude Bank Mastered!
             </h2>
-            <p className="text-sm text-[#64748B] max-w-lg mx-auto">
+            <p className="text-sm text-[#6B6B6B] max-w-lg mx-auto">
               {exhaustedMessage}
             </p>
           </div>
 
-          <div className="p-5 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] max-w-md mx-auto text-left space-y-2">
+          <div className="p-5 rounded-2xl bg-[#F7F6F2] border border-[#E5E5E5] max-w-md mx-auto text-left space-y-2">
             <div className="flex items-center gap-2 text-xs font-bold text-accent-700">
               <ShieldCheck size={16} />
               Strict No-Repeat Guarantee
             </div>
-            <p className="text-xs text-[#64748B]">
-              SkillPilot AI never silently repeats answered questions. All previously answered question IDs remain recorded in your profile.
+            <p className="text-xs text-[#6B6B6B]">
+              AptiCore never silently repeats answered questions. All previously answered question IDs remain recorded in your profile. You can practice in Review Mode or reset your domain history.
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+            <Button
+              onClick={() => handleStartPractice(true)}
+              className="bg-accent-600 hover:bg-accent-700 text-white text-xs font-semibold"
+              leftIcon={<Sparkles size={15} />}
+            >
+              Practice in Review Mode
+            </Button>
             <Button
               onClick={() => handleResetHistory(selectedDomain)}
               variant="outline"
@@ -764,10 +830,11 @@ export default function AptitudePage() {
             </Button>
             <Button
               onClick={() => setView('dashboard')}
-              className="bg-accent-600 hover:bg-accent-700 text-white text-xs font-semibold"
+              variant="outline"
+              className="text-xs font-semibold"
               leftIcon={<Compass size={15} />}
             >
-              Back to Aptitude Hub
+              Back to Dashboard
             </Button>
           </div>
         </div>
@@ -778,31 +845,38 @@ export default function AptitudePage() {
       return (
         <div className="max-w-md mx-auto py-12 text-center space-y-4 font-sans">
           <div className="w-10 h-10 border-2 border-accent-600 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs text-[#64748B]">Loading your practice set...</p>
+          <p className="text-xs text-[#6B6B6B]">Loading your practice set...</p>
         </div>
       );
     }
 
     return (
-      <div className="max-w-5xl mx-auto space-y-4 pb-12 font-sans text-[#172033]">
+      <div className="max-w-5xl mx-auto space-y-4 pb-12 font-sans text-[#1D1D1D]">
         {/* Top Control Bar */}
-        <div className="flex items-center justify-between p-4 rounded-2xl bg-white border border-[#E2E8F0] shadow-xs">
+        <div className="flex items-center justify-between p-4 rounded-2xl bg-white border border-[#E5E5E5] shadow-xs">
           <div className="flex items-center gap-3">
             <button
-              onClick={() => {
-                if (window.confirm('Leave practice session? Unsubmitted answers will not be recorded.')) {
-                  setView('dashboard');
-                }
-              }}
-              className="p-1.5 rounded-lg hover:bg-[#F8FAFC] text-[#64748B] transition-colors"
+              onClick={() => setShowAbandonModal(true)}
+              className="p-1.5 rounded-lg hover:bg-[#F7F6F2] text-[#6B6B6B] transition-colors"
+              title="Leave practice"
             >
               <ChevronLeft size={20} />
             </button>
             <div>
-              <span className="text-xs font-extrabold uppercase tracking-wider text-accent-600">
-                {selectedDomain}
-              </span>
-              <p className="text-xs text-[#64748B]">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-accent-600">
+                  {selectedDomain}
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#F7F6F2] text-[#6B6B6B] border border-[#E5E5E5]">
+                  {selectedDifficulty}
+                </span>
+                {isReviewMode && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-accent-50 text-accent-700 border border-accent-200">
+                    Review Mode
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-[#6B6B6B] mt-0.5">
                 Question {currentIdx + 1} of {practiceQuestions.length} • {currentQ.topic}
               </p>
             </div>
@@ -813,11 +887,11 @@ export default function AptitudePage() {
               <div
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono font-bold ${
                   secondsLeft < 180
-                    ? 'bg-rose-50 border-rose-300 text-rose-700 animate-pulse'
-                    : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#172033]'
+                    ? 'bg-[#FBF0F0] border-[#B94A48]/35 text-[#B94A48] animate-pulse'
+                    : 'bg-[#F7F6F2] border-[#E5E5E5] text-[#1D1D1D]'
                 }`}
               >
-                <Clock size={14} className={secondsLeft < 180 ? 'text-rose-600' : 'text-accent-600'} />
+                <Clock size={14} className={secondsLeft < 180 ? 'text-[#B94A48]' : 'text-accent-600'} />
                 <span>{formatTimer(secondsLeft)}</span>
               </div>
             )}
@@ -826,7 +900,7 @@ export default function AptitudePage() {
               onClick={() => setShowConfirmSubmit(true)}
               className="bg-accent-600 hover:bg-accent-700 text-white text-xs font-semibold px-4 py-2"
             >
-              Submit Exam
+              Finish Session
             </Button>
           </div>
         </div>
@@ -834,27 +908,27 @@ export default function AptitudePage() {
         {/* Main Grid: Question Content & Navigator Sidebar */}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           {/* Question Card (Col 1-3) */}
-          <div className="lg:col-span-3 bg-white p-6 rounded-2xl border border-[#E2E8F0] shadow-xs space-y-6 flex flex-col justify-between min-h-115">
+          <div className="lg:col-span-3 bg-white p-6 rounded-2xl border border-[#E5E5E5] shadow-xs space-y-6 flex flex-col justify-between min-h-115">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0]">
+                <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-[#F7F6F2] text-[#6B6B6B] border border-[#E5E5E5]">
                   {currentQ.difficulty} Difficulty
                 </span>
                 <button
                   onClick={handleToggleFlag}
                   className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-md transition-colors ${
                     flaggedForReview[currentQ.id]
-                      ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                      : 'text-[#64748B] hover:bg-[#F8FAFC]'
+                      ? 'bg-[#FBF5EC] text-[#8F652D] border border-[#B98542]/35'
+                      : 'text-[#6B6B6B] hover:bg-[#F7F6F2]'
                   }`}
                 >
-                  <Flag size={13} className={flaggedForReview[currentQ.id] ? 'fill-amber-600 text-amber-600' : ''} />
+                  <Flag size={13} className={flaggedForReview[currentQ.id] ? 'fill-amber-600 text-[#B98542]' : ''} />
                   <span>{flaggedForReview[currentQ.id] ? 'Flagged' : 'Flag for Review'}</span>
                 </button>
               </div>
 
               {/* Question Text */}
-              <h2 className="text-base sm:text-lg font-bold text-[#172033] leading-relaxed whitespace-pre-line">
+              <h2 className="text-base sm:text-lg font-bold text-[#1D1D1D] leading-relaxed whitespace-pre-line">
                 {currentQ.question}
               </h2>
 
@@ -862,44 +936,100 @@ export default function AptitudePage() {
               <div className="space-y-2.5 pt-2">
                 {currentQ.options.map((opt, optIdx) => {
                   const isSelected = selectedAnswers[currentQ.id] === optIdx;
+                  const isEvaluated = currentFeedback !== undefined;
+                  const isCorrect = isEvaluated && currentFeedback.correctIndex === optIdx;
+                  const isWrongSelection = isEvaluated && isSelected && !currentFeedback.isCorrect;
+
+                  let optionStyle = 'border-[#E5E5E5] hover:border-[#D4D4D4] bg-white text-[#1D1D1D]';
+                  if (isEvaluated) {
+                    if (isCorrect) {
+                      optionStyle = 'border-[#477A55]/35 bg-[#EEF5F0] text-emerald-950 font-semibold ring-1 ring-emerald-500';
+                    } else if (isWrongSelection) {
+                      optionStyle = 'border-[#B94A48]/35 bg-[#FBF0F0] text-rose-950 font-semibold ring-1 ring-rose-500';
+                    }
+                  } else if (isSelected) {
+                    optionStyle = 'border-accent-600 bg-accent-50/50 text-accent-900 font-semibold ring-1 ring-accent-600 shadow-xs';
+                  }
+
                   return (
                     <button
                       key={optIdx}
+                      disabled={isEvaluated}
                       onClick={() => handleSelectOption(optIdx)}
-                      className={`w-full p-4 rounded-xl border text-left text-xs sm:text-sm transition-all flex items-center justify-between ${
-                        isSelected
-                          ? 'border-accent-600 bg-accent-50/50 text-accent-900 font-semibold ring-1 ring-accent-600 shadow-xs'
-                          : 'border-[#E2E8F0] hover:border-[#CBD5E1] bg-white text-[#172033]'
-                      }`}
+                      className={`w-full p-4 rounded-xl border text-left text-xs sm:text-sm transition-all flex items-center justify-between ${optionStyle}`}
                     >
                       <div className="flex items-center gap-3">
                         <span
                           className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
-                            isSelected
+                            isEvaluated && isCorrect
+                              ? 'bg-[#477A55] text-white'
+                              : isEvaluated && isWrongSelection
+                              ? 'bg-[#B94A48] text-white'
+                              : isSelected
                               ? 'bg-accent-600 text-white'
-                              : 'bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0]'
+                              : 'bg-[#F7F6F2] text-[#6B6B6B] border border-[#E5E5E5]'
                           }`}
                         >
                           {String.fromCharCode(65 + optIdx)}
                         </span>
                         <span>{opt}</span>
                       </div>
-                      {isSelected && <Check size={16} className="text-accent-600 shrink-0" />}
+                      {isEvaluated && isCorrect && <Check size={16} className="text-[#477A55] shrink-0" />}
+                      {isEvaluated && isWrongSelection && <AlertCircle size={16} className="text-[#B94A48] shrink-0" />}
+                      {!isEvaluated && isSelected && <Check size={16} className="text-accent-600 shrink-0" />}
                     </button>
                   );
                 })}
               </div>
+
+              {/* Instant Solution Feedback (Shown after Check Answer) */}
+              {currentFeedback && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className={`p-4 rounded-xl border text-xs space-y-2 ${
+                    currentFeedback.isCorrect
+                      ? 'bg-[#EEF5F0] border-[#477A55]/25 text-emerald-950'
+                      : 'bg-[#FBF0F0] border-[#B94A48]/25 text-rose-950'
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-bold">
+                    <span className="flex items-center gap-1.5">
+                      <Sparkles size={14} className={currentFeedback.isCorrect ? 'text-[#477A55]' : 'text-[#B94A48]'} />
+                      {currentFeedback.isCorrect ? 'Correct Answer' : 'Incorrect Answer'}
+                    </span>
+                    <span className="font-mono text-[11px]">
+                      Session Score: {currentFeedback.currentScore} / {currentFeedback.totalQuestions}
+                    </span>
+                  </div>
+                  <p className="text-xs leading-relaxed text-navy-700">{currentFeedback.explanation}</p>
+                </motion.div>
+              )}
             </div>
 
             {/* Bottom Question Controls */}
-            <div className="pt-6 border-t border-[#E2E8F0] flex items-center justify-between gap-3">
-              <button
-                onClick={handleClearResponse}
-                disabled={selectedAnswers[currentQ.id] === undefined}
-                className="text-xs font-semibold text-[#64748B] hover:text-[#172033] disabled:opacity-30 disabled:pointer-events-none"
-              >
-                Clear Response
-              </button>
+            <div className="pt-6 border-t border-[#E5E5E5] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={handleClearResponse}
+                  disabled={selectedAnswers[currentQ.id] === undefined || currentFeedback !== undefined}
+                  className="text-xs font-semibold text-[#6B6B6B] hover:text-[#1D1D1D] disabled:opacity-30 disabled:pointer-events-none"
+                >
+                  Clear Response
+                </button>
+
+                {!currentFeedback && selectedAnswers[currentQ.id] !== undefined && (
+                  <Button
+                    onClick={handleSubmitSingleAnswer}
+                    disabled={isEvaluatingQuestion}
+                    size="sm"
+                    variant="outline"
+                    className="text-xs font-bold text-accent-700 border-accent-300 hover:bg-accent-50"
+                  >
+                    {isEvaluatingQuestion ? 'Grading...' : 'Check & Confirm Answer'}
+                  </Button>
+                )}
+              </div>
 
               <div className="flex items-center gap-2">
                 <Button
@@ -919,16 +1049,16 @@ export default function AptitudePage() {
                     className="bg-accent-600 hover:bg-accent-700 text-white text-xs font-semibold"
                     rightIcon={<ChevronRight size={16} />}
                   >
-                    Next
+                    Next Question
                   </Button>
                 ) : (
                   <Button
                     onClick={() => setShowConfirmSubmit(true)}
                     size="sm"
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                    className="bg-[#477A55] hover:bg-emerald-700 text-white text-xs font-semibold"
                     rightIcon={<Check size={16} />}
                   >
-                    Finish
+                    Finish Session
                   </Button>
                 )}
               </div>
@@ -936,12 +1066,12 @@ export default function AptitudePage() {
           </div>
 
           {/* Palette Sidebar (Col 4) */}
-          <div className="bg-white p-5 rounded-2xl border border-[#E2E8F0] shadow-xs space-y-4">
+          <div className="bg-white p-5 rounded-2xl border border-[#E5E5E5] shadow-xs space-y-4">
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#6B6B6B]">
                 Question Palette
               </h3>
-              <p className="text-[11px] text-[#64748B] mt-0.5">
+              <p className="text-[11px] text-[#6B6B6B] mt-0.5">
                 {answeredCount} of {practiceQuestions.length} answered
               </p>
             </div>
@@ -950,6 +1080,7 @@ export default function AptitudePage() {
             <div className="grid grid-cols-5 gap-2">
               {practiceQuestions.map((q, idx) => {
                 const isAnswered = selectedAnswers[q.id] !== undefined;
+                const isEvaluated = evaluatedAnswers[q.id] !== undefined;
                 const isFlagged = flaggedForReview[q.id];
                 const isCurrent = idx === currentIdx;
 
@@ -961,10 +1092,14 @@ export default function AptitudePage() {
                       isCurrent ? 'ring-2 ring-accent-600 ring-offset-1' : ''
                     } ${
                       isFlagged
-                        ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                        ? 'bg-[#FBF5EC] text-[#8F652D] border border-[#B98542]/35'
+                        : isEvaluated
+                        ? evaluatedAnswers[q.id].isCorrect
+                          ? 'bg-[#477A55] text-white'
+                          : 'bg-[#FBF0F0]0 text-white'
                         : isAnswered
                         ? 'bg-accent-600 text-white'
-                        : 'bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0]'
+                        : 'bg-[#F7F6F2] text-[#6B6B6B] border border-[#E5E5E5]'
                     }`}
                   >
                     {idx + 1}
@@ -974,37 +1109,75 @@ export default function AptitudePage() {
             </div>
 
             {/* Palette Legend */}
-            <div className="pt-4 border-t border-[#E2E8F0] space-y-1.5 text-[11px]">
+            <div className="pt-4 border-t border-[#E5E5E5] space-y-1.5 text-[11px]">
               <div className="flex items-center gap-2">
                 <span className="w-3 h-3 rounded-sm bg-accent-600" />
-                <span className="text-[#64748B]">Answered</span>
+                <span className="text-[#6B6B6B]">Answered</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-sm bg-amber-200 border border-amber-300" />
-                <span className="text-[#64748B]">Flagged for review</span>
+                <span className="w-3 h-3 rounded-sm bg-[#477A55]" />
+                <span className="text-[#6B6B6B]">Verified Correct</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-sm bg-[#F8FAFC] border border-[#E2E8F0]" />
-                <span className="text-[#64748B]">Not answered</span>
+                <span className="w-3 h-3 rounded-sm bg-amber-200 border border-[#B98542]/35" />
+                <span className="text-[#6B6B6B]">Flagged for review</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded-sm bg-[#F7F6F2] border border-[#E5E5E5]" />
+                <span className="text-[#6B6B6B]">Not answered</span>
               </div>
             </div>
           </div>
         </div>
 
+        {/* Abandon Session Confirmation Modal */}
+        <Modal
+          isOpen={showAbandonModal}
+          onClose={() => setShowAbandonModal(false)}
+          title="Exit Practice Session?"
+          size="sm"
+        >
+          <div className="space-y-4 p-1 font-sans text-[#1D1D1D]">
+            <p className="text-xs text-[#6B6B6B]">
+              Are you sure you want to exit? Your answered questions have been recorded server-side, but exiting now will conclude the current session.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowAbandonModal(false)}
+                className="text-xs font-semibold"
+              >
+                Stay in Session
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setShowAbandonModal(false);
+                  setView('dashboard');
+                }}
+                className="bg-[#B94A48] hover:bg-rose-700 text-white text-xs font-semibold"
+              >
+                Exit to Dashboard
+              </Button>
+            </div>
+          </div>
+        </Modal>
+
         {/* Submit Confirmation Modal */}
         <Modal
           isOpen={showConfirmSubmit}
           onClose={() => setShowConfirmSubmit(false)}
-          title="Submit Daily Practice Exam?"
+          title="Finish Practice Session?"
           size="sm"
         >
-          <div className="space-y-4 p-1 font-sans text-[#172033]">
-            <p className="text-xs text-[#64748B]">
-              You have answered <strong className="text-[#172033]">{answeredCount}</strong> of{' '}
-              <strong className="text-[#172033]">{practiceQuestions.length}</strong> questions.
+          <div className="space-y-4 p-1 font-sans text-[#1D1D1D]">
+            <p className="text-xs text-[#6B6B6B]">
+              You have selected <strong className="text-[#1D1D1D]">{answeredCount}</strong> of{' '}
+              <strong className="text-[#1D1D1D]">{practiceQuestions.length}</strong> questions.
               {answeredCount < practiceQuestions.length && (
-                <span className="block mt-1 text-amber-600 font-semibold">
-                  ⚠️ Unanswered questions will be scored as incorrect.
+                <span className="block mt-1 text-[#B98542] font-semibold">
+                  ⚠️ Unanswered questions will be scored as 0.
                 </span>
               )}
             </p>
@@ -1024,7 +1197,7 @@ export default function AptitudePage() {
                 onClick={handleFinalSubmit}
                 className="bg-accent-600 hover:bg-accent-700 text-white text-xs font-semibold"
               >
-                {isSubmitting ? 'Evaluating Answers...' : 'Confirm Submission'}
+                {isSubmitting ? 'Evaluating Session...' : 'Confirm & View Results'}
               </Button>
             </div>
           </div>
@@ -1037,62 +1210,113 @@ export default function AptitudePage() {
   // RENDER VIEW 3: PRACTICE RESULTS & EXPLANATIONS
   // ───────────────────────────────────────────────────────────────────────────
   if (view === 'results' && resultsData) {
-    const isPassed = resultsData.percentage >= 60;
+    const isPassed = resultsData.summary.accuracy >= 60;
 
     return (
-      <div className="max-w-4xl mx-auto space-y-6 pb-12 font-sans text-[#172033]">
+      <div className="max-w-4xl mx-auto space-y-6 pb-12 font-sans text-[#1D1D1D]">
         {/* Score Card Banner */}
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-xs space-y-6">
+        <div className="bg-white rounded-2xl border border-[#E5E5E5] p-6 shadow-xs space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <span className="text-xs font-bold uppercase tracking-wider text-accent-600">
-                {resultsData.domain} Evaluation
-              </span>
-              <h2 className="text-2xl font-extrabold text-[#172033] tracking-tight">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-accent-600">
+                  {resultsData.summary.domain} Evaluation
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#F7F6F2] text-[#6B6B6B] border border-[#E5E5E5]">
+                  {resultsData.summary.difficulty}
+                </span>
+              </div>
+              <h2 className="font-serif text-2xl font-medium text-[#1D1D1D] tracking-tight">
                 Practice Session Completed
               </h2>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[#6B6B6B]">
                 Your answers have been verified and permanently recorded to ensure these questions do not repeat.
               </p>
             </div>
 
             {/* Score Pill */}
-            <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center min-w-35">
-              <span className="text-[10px] uppercase font-bold text-[#64748B]">Final Score</span>
-              <p className={`text-2xl font-black mt-0.5 ${isPassed ? 'text-emerald-600' : 'text-amber-600'}`}>
-                {resultsData.correctCount} / {resultsData.totalAnswered}
+            <div className="p-4 rounded-xl bg-[#F7F6F2] border border-[#E5E5E5] text-center min-w-35">
+              <span className="text-[10px] uppercase font-bold text-[#6B6B6B]">Final Score</span>
+              <p className={`text-2xl font-serif font-medium mt-0.5 ${isPassed ? 'text-[#477A55]' : 'text-[#B98542]'}`}>
+                {resultsData.summary.correctCount} / {resultsData.summary.totalQuestions}
               </p>
-              <span className="text-xs font-bold text-[#64748B]">{resultsData.percentage}% Accuracy</span>
+              <span className="text-xs font-bold text-[#6B6B6B]">{resultsData.summary.accuracy}% Accuracy</span>
             </div>
           </div>
 
           {/* Streak Update Notification */}
-          <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-900 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="w-9 h-9 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
-                <Flame size={20} className="fill-white" />
-              </span>
-              <div>
-                <h4 className="text-xs font-extrabold text-amber-950">
-                  {resultsData.streak.isStreakExtendedToday
-                    ? `🔥 Streak Extended: Now ${resultsData.streak.currentStreak} Days in ${resultsData.domain}!`
-                    : `Active Streak: ${resultsData.streak.currentStreak} Days`}
-                </h4>
-                <p className="text-[11px] text-amber-800">
-                  {resultsData.streak.isStreakExtendedToday
-                    ? 'Congratulations! You achieved your daily goal for this domain today.'
-                    : resultsData.dailyGoalAchieved
-                    ? 'You have already met today’s streak requirement. Excellent extra practice!'
-                    : `Complete ${resultsData.streak.dailyGoal - resultsData.streak.todayQuestionsCompleted} more questions to extend your streak today.`}
-                </p>
+          {liveStreak && (
+            <div className="p-4 rounded-xl bg-[#FBF5EC]0/10 border border-amber-500/20 text-[#1D1D1D] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-lg bg-[#FBF5EC]0 text-white flex items-center justify-center shrink-0">
+                  <Flame size={20} className="fill-white" />
+                </span>
+                <div>
+                  <h4 className="text-xs font-semibold text-[#1D1D1D]">
+                    Active Practice Streak: {liveStreak.currentStreak} Days
+                  </h4>
+                  <p className="text-[11px] text-[#8F652D]">
+                    Practicing on consecutive calendar days advances your streak. Multiple sessions on the same calendar day count as one qualifying day.
+                  </p>
+                </div>
+              </div>
+
+              <div className="text-right shrink-0">
+                <span className="text-[10px] uppercase font-bold text-[#B98542] block">Longest Record</span>
+                <span className="text-xs font-serif font-medium text-[#1D1D1D]">{liveStreak.longestStreak} Days</span>
               </div>
             </div>
+          )}
 
-            <div className="text-right shrink-0">
-              <span className="text-[10px] uppercase font-bold text-amber-700 block">Best Record</span>
-              <span className="text-xs font-black text-amber-950">{resultsData.streak.longestStreak} Days</span>
+          {/* Topic Performance Breakdown */}
+          {resultsData.summary.topicBreakdown && resultsData.summary.topicBreakdown.length > 0 && (
+            <div className="space-y-3 pt-2">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#6B6B6B]">
+                Topic Performance Breakdown
+              </h4>
+              <div className="grid sm:grid-cols-2 gap-3">
+                {resultsData.summary.topicBreakdown.map((topicItem) => (
+                  <div
+                    key={topicItem.topic}
+                    className="p-3 rounded-xl border border-[#E5E5E5] bg-[#F7F6F2] flex items-center justify-between"
+                  >
+                    <div>
+                      <p className="text-xs font-bold text-[#1D1D1D]">{topicItem.topic}</p>
+                      <span className="text-[11px] text-[#6B6B6B]">
+                        {topicItem.correct} of {topicItem.total} correct
+                      </span>
+                    </div>
+                    <span
+                      className={`text-xs font-semibold px-2.5 py-1 rounded-md ${
+                        topicItem.accuracy >= 70
+                          ? 'bg-[#EEF5F0] text-[#477A55]'
+                          : topicItem.accuracy >= 50
+                          ? 'bg-[#FBF5EC] text-[#8F652D]'
+                          : 'bg-[#FBF0F0] text-[#B94A48]'
+                      }`}
+                    >
+                      {topicItem.accuracy}%
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
+
+          {/* AI Practice Recommendations */}
+          {resultsData.summary.recommendations && resultsData.summary.recommendations.length > 0 && (
+            <div className="p-4 rounded-xl bg-accent-50/60 border border-accent-200 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-accent-900">
+                <Lightbulb size={16} className="text-accent-600" />
+                Recommended Next Steps
+              </div>
+              <ul className="text-xs text-accent-950 space-y-1 list-disc list-inside">
+                {resultsData.summary.recommendations.map((rec, i) => (
+                  <li key={i}>{rec}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* Action Row */}
           <div className="pt-2 flex flex-wrap items-center gap-3">
@@ -1104,44 +1328,44 @@ export default function AptitudePage() {
               Back to Aptitude Hub
             </Button>
             <Button
-              onClick={() => handleOpenConfig(resultsData.domain)}
+              onClick={() => handleOpenConfig(resultsData.summary.domain as AptitudeDomain)}
               variant="outline"
               className="text-xs font-semibold"
               rightIcon={<ArrowRight size={14} />}
             >
-              Practice Another Set in {resultsData.domain}
+              Practice Another Set
             </Button>
           </div>
         </div>
 
         {/* Detailed Solutions Breakdown */}
         <div className="space-y-4">
-          <h3 className="text-base font-bold text-[#172033]">
+          <h3 className="text-base font-bold text-[#1D1D1D]">
             Question Review & In-Depth Explanations
           </h3>
 
           <div className="space-y-4">
-            {resultsData.results.map((res, idx) => (
+            {resultsData.review.map((res, idx) => (
               <div
                 key={res.questionId}
                 className={`p-5 rounded-2xl bg-white border shadow-xs space-y-4 ${
-                  res.isCorrect ? 'border-emerald-200' : 'border-rose-200'
+                  res.isCorrect ? 'border-[#477A55]/25' : 'border-[#B94A48]/25'
                 }`}
               >
                 {/* Header */}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0]">
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-[#F7F6F2] text-[#6B6B6B] border border-[#E5E5E5]">
                       Question {idx + 1} • {res.topic}
                     </span>
-                    <span className="text-xs font-semibold text-[#64748B]">({res.difficulty})</span>
+                    <span className="text-xs font-semibold text-[#6B6B6B]">({res.difficulty})</span>
                   </div>
 
                   <span
                     className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full ${
                       res.isCorrect
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'bg-rose-50 text-rose-700 border border-rose-200'
+                        ? 'bg-[#EEF5F0] text-[#477A55] border border-[#477A55]/25'
+                        : 'bg-[#FBF0F0] text-[#B94A48] border border-[#B94A48]/25'
                     }`}
                   >
                     {res.isCorrect ? (
@@ -1157,7 +1381,7 @@ export default function AptitudePage() {
                 </div>
 
                 {/* Question */}
-                <p className="text-sm font-bold text-[#172033] leading-relaxed whitespace-pre-line">
+                <p className="text-sm font-bold text-[#1D1D1D] leading-relaxed whitespace-pre-line">
                   {res.question}
                 </p>
 
@@ -1167,11 +1391,11 @@ export default function AptitudePage() {
                     const isUserSelection = res.selectedOption === optIdx;
                     const isCorrectAnswer = res.correctIndex === optIdx;
 
-                    let optionStyle = 'border-[#E2E8F0] bg-white text-[#64748B]';
+                    let optionStyle = 'border-[#E5E5E5] bg-white text-[#6B6B6B]';
                     if (isCorrectAnswer) {
-                      optionStyle = 'border-emerald-300 bg-emerald-50/60 text-emerald-900 font-semibold';
+                      optionStyle = 'border-[#477A55]/35 bg-[#EEF5F0] text-emerald-900 font-semibold';
                     } else if (isUserSelection && !res.isCorrect) {
-                      optionStyle = 'border-rose-300 bg-rose-50/60 text-rose-900 font-semibold';
+                      optionStyle = 'border-[#B94A48]/35 bg-[#FBF0F0] text-rose-900 font-semibold';
                     }
 
                     return (
@@ -1184,10 +1408,10 @@ export default function AptitudePage() {
                           <span>{opt}</span>
                         </div>
                         {isCorrectAnswer && (
-                          <span className="text-[10px] font-bold uppercase text-emerald-700">Correct Answer</span>
+                          <span className="text-[10px] font-bold uppercase text-[#477A55]">Correct Answer</span>
                         )}
                         {isUserSelection && !res.isCorrect && (
-                          <span className="text-[10px] font-bold uppercase text-rose-700">Your Selection</span>
+                          <span className="text-[10px] font-bold uppercase text-[#B94A48]">Your Selection</span>
                         )}
                       </div>
                     );
@@ -1196,12 +1420,12 @@ export default function AptitudePage() {
 
                 {/* Explanation Box */}
                 {res.explanation && (
-                  <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1 text-xs">
-                    <span className="font-bold text-[#172033] flex items-center gap-1.5">
+                  <div className="p-3.5 rounded-xl bg-[#F7F6F2] border border-[#E5E5E5] space-y-1 text-xs">
+                    <span className="font-bold text-[#1D1D1D] flex items-center gap-1.5">
                       <Sparkles size={13} className="text-accent-600" />
                       Step-by-Step Solution
                     </span>
-                    <p className="text-[#64748B] leading-relaxed">{res.explanation}</p>
+                    <p className="text-[#6B6B6B] leading-relaxed">{res.explanation}</p>
                   </div>
                 )}
               </div>

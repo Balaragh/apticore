@@ -22,38 +22,38 @@ const STORAGE_KEYS = {
   ONBOARDING: 'apticore_onboarding_profile',
 } as const;
 
-// Default Daily Goal
+// Default Daily Goal (True Zero State for genuine user tracking)
 export const DEFAULT_DAILY_GOAL: DailyPracticeGoal = {
   targetQuestions: 3,
   targetMinutes: 20,
-  completedQuestionsToday: 1,
-  completedMinutesToday: 8,
-  streakDays: 5,
+  completedQuestionsToday: 0,
+  completedMinutesToday: 0,
+  streakDays: 0,
   lastUpdated: new Date().toISOString().split('T')[0],
 };
 
-// Default Checklist
+// Default Checklist (Unchecked by default so user performs real prep)
 export const DEFAULT_CHECKLIST: InterviewChecklistItem[] = [
   {
     id: 'c1',
     title: 'Camera & Lighting',
     category: 'devices',
     description: 'Ensure camera is positioned at eye level with balanced front-facing lighting.',
-    checked: true,
+    checked: false,
   },
   {
     id: 'c2',
     title: 'Microphone & Audio Check',
     category: 'devices',
     description: 'Verify input volume and use headphones to avoid echo feedback.',
-    checked: true,
+    checked: false,
   },
   {
     id: 'c3',
     title: 'Quiet & Distraction-Free Space',
     category: 'environment',
     description: 'Silence phone notifications and notify housemates of interview session.',
-    checked: true,
+    checked: false,
   },
   {
     id: 'c4',
@@ -67,7 +67,7 @@ export const DEFAULT_CHECKLIST: InterviewChecklistItem[] = [
     title: 'Resume & Target Job Description',
     category: 'materials',
     description: 'Have a copy of your resume and key project bullet points nearby for reference.',
-    checked: true,
+    checked: false,
   },
   {
     id: 'c6',
@@ -81,14 +81,14 @@ export const DEFAULT_CHECKLIST: InterviewChecklistItem[] = [
     title: 'Glass of Water',
     category: 'mindset',
     description: 'Keep hydration at arm’s reach to pause and reset during longer answers.',
-    checked: true,
+    checked: false,
   },
   {
     id: 'c8',
     title: 'STAR Story Anchors Ready',
     category: 'mindset',
     description: 'Recall 3 key projects with clear Situation, Task, Action, and Measurable Results.',
-    checked: true,
+    checked: false,
   },
 ];
 
@@ -183,7 +183,7 @@ export function saveAnswerNote(questionId: string, note: string): void {
 
 // ── Bookmarked Questions
 export function getBookmarkedQuestionIds(): string[] {
-  return getStored<string[]>(STORAGE_KEYS.BOOKMARKS, ['bq1', 'bq2', 'bq6', 'bq8', 'bq12']);
+  return getStored<string[]>(STORAGE_KEYS.BOOKMARKS, []);
 }
 
 export function toggleBookmarkQuestion(questionId: string): string[] {

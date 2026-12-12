@@ -1,18 +1,39 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
+import { API_BASE_URL } from './config';
 
 interface RequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
+  params?: Record<string, string | number | boolean | undefined | null>;
 }
 
-class ApiClient {
+export class ApiClient {
   private baseUrl: string;
 
   constructor(baseUrl: string) {
-    this.baseUrl = baseUrl;
+    this.baseUrl = baseUrl.replace(/\/+$/, '');
+  }
+
+  private resolveUrl(endpoint: string, params?: Record<string, string | number | boolean | undefined | null>): string {
+    const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+    let fullUrl = `${this.baseUrl}${cleanEndpoint}`;
+
+    if (params) {
+      const searchParams = new URLSearchParams();
+      Object.entries(params).forEach(([key, val]) => {
+        if (val !== undefined && val !== null) {
+          searchParams.append(key, String(val));
+        }
+      });
+      const queryString = searchParams.toString();
+      if (queryString) {
+        fullUrl += (fullUrl.includes('?') ? '&' : '?') + queryString;
+      }
+    }
+
+    return fullUrl;
   }
 
   private async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-    const { body, headers, ...rest } = options;
+    const { body, headers, params, ...rest } = options;
 
     const config: RequestInit = {
       credentials: 'include', // Send cookies for session-based auth
@@ -27,7 +48,7 @@ class ApiClient {
       config.body = JSON.stringify(body);
     }
 
-    const response = await fetch(`${this.baseUrl}${endpoint}`, config);
+    const response = await fetch(this.resolveUrl(endpoint, params), config);
 
     if (response.status === 401) {
       // Session expired or not authenticated
@@ -36,12 +57,22 @@ class ApiClient {
     }
 
     if (response.status === 403) {
-      throw new ApiError('You do not have permission to perform this action.', 403);
+      const errorData = await response.json().catch(() => ({}));
+      const message =
+        errorData.error?.message ||
+        (typeof errorData.error === 'string' ? errorData.error : null) ||
+        errorData.message ||
+        'You do not have permission to perform this action.';
+      throw new ApiError(message, 403);
     }
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      const message = errorData.error?.message || errorData.message || `Request failed with status ${response.status}`;
+      const message =
+        errorData.error?.message ||
+        (typeof errorData.error === 'string' ? errorData.error : null) ||
+        errorData.message ||
+        `Request failed with status ${response.status}`;
       throw new ApiError(message, response.status);
     }
 
@@ -77,16 +108,35 @@ class ApiClient {
   }
 
   async upload<T>(endpoint: string, formData: FormData): Promise<T> {
-    const response = await fetch(`${this.baseUrl}${endpoint}`, {
+    const response = await fetch(this.resolveUrl(endpoint), {
       method: 'POST',
       credentials: 'include',
       body: formData,
       // Don't set Content-Type — browser sets multipart boundary
     });
 
+    if (response.status === 401) {
+      window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+      throw new ApiError('Session expired. Please log in again.', 401);
+    }
+
+    if (response.status === 403) {
+      const errorData = await response.json().catch(() => ({}));
+      const message =
+        errorData.error?.message ||
+        (typeof errorData.error === 'string' ? errorData.error : null) ||
+        errorData.message ||
+        'You do not have permission to perform this action.';
+      throw new ApiError(message, 403);
+    }
+
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      const message = errorData.error?.message || errorData.message || 'Upload failed';
+      const message =
+        errorData.error?.message ||
+        (typeof errorData.error === 'string' ? errorData.error : null) ||
+        errorData.message ||
+        'Upload failed';
       throw new ApiError(message, response.status);
     }
 
@@ -106,4 +156,4 @@ export class ApiError extends Error {
   }
 }
 
-export const apiClient = new ApiClient(API_BASE);
+export const apiClient = new ApiClient(API_BASE_URL);

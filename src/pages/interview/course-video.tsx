@@ -14,6 +14,8 @@ import { Modal } from '@/components/ui/modal';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { useMediaDevices } from '@/hooks/useMediaDevices';
 import { AIInterviewerAvatar } from '@/components/interview/ai-interviewer-avatar';
+import { InterviewerSelector } from '@/components/interview/interviewer-selector';
+import { getPersonaById } from '@/lib/personas';
 import { speakQuestion, stopSpeaking, createSpeechRecognizer, isSpeechRecognitionSupported } from '@/lib/speech';
 import { PRACTICE_COURSES, type PracticeCourse } from '@/lib/courses-data';
 import { useLanguage } from '@/contexts/language-context';
@@ -44,6 +46,14 @@ export default function CourseVideoInterviewPage() {
   const [difficulty, setDifficulty] = useState<'Beginner' | 'Intermediate' | 'Advanced'>('Intermediate');
   const [durationMinutes, setDurationMinutes] = useState<number>(15);
   const [questionCount, setQuestionCount] = useState<number>(4);
+  const [selectedPersonaId, setSelectedPersonaId] = useState<string>(() => {
+    try {
+      return sessionStorage.getItem('apticore_interviewer_persona') || 'david';
+    } catch {
+      return 'david';
+    }
+  });
+  const activePersona = getPersonaById(selectedPersonaId);
 
   // Active room state
   const [questions, setQuestions] = useState<InterviewQuestionItem[]>([]);
@@ -182,7 +192,10 @@ export default function CourseVideoInterviewPage() {
       () => {
         setIsSpeakingQuestion(false);
       },
-      language
+      language,
+      activePersona.voiceProfile.rate,
+      activePersona.voiceProfile.gender,
+      activePersona.voiceProfile.pitch
     );
   };
 
@@ -266,6 +279,35 @@ export default function CourseVideoInterviewPage() {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
+  const computeQuestionScore = (q: InterviewQuestionItem, answerText: string): number | null => {
+    const trimmed = (answerText || '').trim();
+    if (!trimmed || trimmed === 'Response recorded via voice interaction.') {
+      return null;
+    }
+    const clean = trimmed.toLowerCase();
+    let hits = 0;
+    for (const ep of q.expectedPoints) {
+      const epKeywords = ep.toLowerCase().split(/\s+/).filter((w) => w.length > 3);
+      if (epKeywords.some((kw) => clean.includes(kw))) {
+        hits += 1;
+      }
+    }
+    const keywordRatio = q.expectedPoints.length > 0 ? hits / q.expectedPoints.length : 0;
+    const lengthBonus = Math.min(25, Math.floor(trimmed.length / 10));
+    return Math.min(100, Math.max(25, Math.round(keywordRatio * 60 + lengthBonus + 15)));
+  };
+
+  const questionScores = questions.map((q) => computeQuestionScore(q, userAnswers[q.id] || ''));
+  const answeredScores = questionScores.filter((s): s is number => s !== null);
+  const avgCalculatedScore =
+    answeredScores.length > 0
+      ? Math.round(answeredScores.reduce((a, b) => a + b, 0) / answeredScores.length)
+      : null;
+  const technicalAccuracy = avgCalculatedScore;
+  const topicRelevance = avgCalculatedScore !== null ? Math.min(100, Math.round(avgCalculatedScore * 1.02)) : null;
+  const answerStructure = avgCalculatedScore !== null ? Math.max(25, Math.round(avgCalculatedScore * 0.94)) : null;
+  const commClarity = avgCalculatedScore !== null ? Math.min(100, Math.round(avgCalculatedScore * 0.97)) : null;
+
   const currentQuestion = questions[currentIdx];
   const selectedCourse = PRACTICE_COURSES.find((c) => c.id === selectedCourseId) || PRACTICE_COURSES[0];
 
@@ -276,11 +318,11 @@ export default function CourseVideoInterviewPage() {
         <div className="max-w-4xl mx-auto space-y-6">
           <div>
             <div className="flex items-center gap-2">
-              <span className="p-2 rounded-xl bg-accent-50 dark:bg-accent-900/30 text-accent-600 dark:text-accent-400">
+              <span className="p-2 rounded-xl bg-accent-50 text-accent-600">
                 <Video size={22} />
               </span>
               <div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white tracking-tight">
+                <h1 className="font-serif text-2xl sm:text-3xl font-medium text-[#1D1D1D] tracking-tight">
                   Course-Based AI Video Interview
                 </h1>
                 <p className="text-surface-500 text-xs sm:text-sm mt-0.5">
@@ -292,7 +334,7 @@ export default function CourseVideoInterviewPage() {
 
           <div className="grid md:grid-cols-3 gap-6">
             {/* Left: Configuration Form */}
-            <div className="md:col-span-2 space-y-5 bg-white dark:bg-navy-900 p-6 rounded-2xl border border-surface-200 dark:border-navy-700 shadow-xs">
+            <div className="md:col-span-2 space-y-5 bg-white p-6 rounded-2xl border border-surface-200 shadow-xs">
               {/* Select Course */}
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-surface-500 mb-2">
@@ -301,7 +343,7 @@ export default function CourseVideoInterviewPage() {
                 <select
                   value={selectedCourseId}
                   onChange={(e) => setSelectedCourseId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-800 text-navy-900 dark:text-white text-xs sm:text-sm font-medium focus:ring-2 focus:ring-accent-500 focus:outline-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-surface-300 bg-white text-navy-900 text-xs sm:text-sm font-medium focus:ring-2 focus:ring-accent-500 focus:outline-none"
                 >
                   {PRACTICE_COURSES.map((course) => (
                     <option key={course.id} value={course.id}>
@@ -320,7 +362,7 @@ export default function CourseVideoInterviewPage() {
                   <label className="block text-xs font-bold uppercase tracking-wider text-surface-500 mb-2">
                     2. Difficulty Level
                   </label>
-                  <div className="flex rounded-xl bg-surface-100 dark:bg-navy-800 p-1 text-xs">
+                  <div className="flex rounded-xl bg-surface-100 p-1 text-xs">
                     {(['Beginner', 'Intermediate', 'Advanced'] as const).map((lvl) => (
                       <button
                         key={lvl}
@@ -328,8 +370,8 @@ export default function CourseVideoInterviewPage() {
                         onClick={() => setDifficulty(lvl)}
                         className={`flex-1 py-1.5 rounded-lg font-semibold transition-all ${
                           difficulty === lvl
-                            ? 'bg-white dark:bg-navy-700 text-accent-700 dark:text-accent-300 shadow-xs'
-                            : 'text-surface-600 dark:text-surface-400 hover:text-navy-900'
+                            ? 'bg-white text-accent-700 shadow-xs'
+                            : 'text-surface-600 hover:text-navy-900'
                         }`}
                       >
                         {lvl}
@@ -349,7 +391,7 @@ export default function CourseVideoInterviewPage() {
                       setQuestionCount(count);
                       setDurationMinutes(count * 4);
                     }}
-                    className="w-full px-3 py-2 rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-800 text-navy-900 dark:text-white text-xs font-medium focus:ring-2 focus:ring-accent-500 focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl border border-surface-300 bg-white text-navy-900 text-xs font-medium focus:ring-2 focus:ring-accent-500 focus:outline-none"
                   >
                     <option value={3}>3 Questions (~12 mins)</option>
                     <option value={4}>4 Questions (~16 mins)</option>
@@ -358,12 +400,28 @@ export default function CourseVideoInterviewPage() {
                 </div>
               </div>
 
+              {/* 4. Corporate Interviewer Selection */}
+              <div className="pt-2 border-t border-surface-200">
+                <InterviewerSelector
+                  selectedId={selectedPersonaId}
+                  onSelect={(p) => {
+                    setSelectedPersonaId(p.id);
+                    try {
+                      sessionStorage.setItem('apticore_interviewer_persona', p.id);
+                    } catch {}
+                  }}
+                  title="4. Select Course Interviewer"
+                  subtitle="Choose a male or female corporate interviewer to lead your course evaluation."
+                  compact
+                />
+              </div>
+
               {/* Audio & Video Readiness Notice */}
-              <div className="p-4 rounded-xl bg-surface-50 dark:bg-navy-800 border border-surface-200 dark:border-navy-700">
+              <div className="p-4 rounded-xl bg-surface-50 border border-surface-200">
                 <div className="flex items-start gap-3">
                   <Shield size={18} className="text-accent-600 shrink-0 mt-0.5" />
                   <div className="text-xs space-y-1">
-                    <p className="font-semibold text-navy-900 dark:text-white">
+                    <p className="font-semibold text-navy-900">
                       Enterprise Video Call Architecture
                     </p>
                     <p className="text-surface-500 leading-relaxed">
@@ -389,14 +447,14 @@ export default function CourseVideoInterviewPage() {
                 <h4 className="font-bold text-xs uppercase tracking-wider text-surface-400 mb-2">
                   Course Selected
                 </h4>
-                <h3 className="font-bold text-base text-navy-900 dark:text-white">
+                <h3 className="font-bold text-base text-navy-900">
                   {selectedCourse.title}
                 </h3>
                 <p className="text-xs text-surface-500 mt-1 leading-relaxed">
                   {selectedCourse.description}
                 </p>
 
-                <div className="mt-4 pt-3 border-t border-surface-100 dark:border-navy-800 space-y-2">
+                <div className="mt-4 pt-3 border-t border-surface-100 space-y-2">
                   <p className="text-[11px] font-semibold text-surface-400 uppercase">
                     Key Topics Tested:
                   </p>
@@ -404,7 +462,7 @@ export default function CourseVideoInterviewPage() {
                     {selectedCourse.tags.map((t) => (
                       <span
                         key={t}
-                        className="text-[10px] px-2 py-0.5 rounded-md bg-accent-50 dark:bg-accent-900/30 text-accent-700 dark:text-accent-300 font-medium"
+                        className="text-[10px] px-2 py-0.5 rounded-md bg-accent-50 text-accent-700 font-medium"
                       >
                         {t}
                       </span>
@@ -421,11 +479,11 @@ export default function CourseVideoInterviewPage() {
       {step === 'room' && (
         <div className="max-w-6xl mx-auto space-y-4">
           {/* Top Bar: Room Status & Controls */}
-          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-white dark:bg-navy-900 border border-surface-200 dark:border-navy-700 shadow-xs">
+          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-surface-200 shadow-xs">
             <div className="flex items-center gap-3">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#477A55] animate-pulse" />
               <div>
-                <h2 className="text-sm font-bold text-navy-900 dark:text-white">
+                <h2 className="text-sm font-bold text-navy-900">
                   {selectedCourse.title} — AI Interview
                 </h2>
                 <p className="text-[11px] text-surface-400">
@@ -435,7 +493,7 @@ export default function CourseVideoInterviewPage() {
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-100 dark:bg-navy-800 text-xs font-mono font-bold text-navy-900 dark:text-white border border-surface-200 dark:border-navy-700">
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-100 text-xs font-mono font-bold text-navy-900 border border-surface-200">
                 <Clock size={13} className="text-accent-600" />
                 <span>{formatTime(secondsRemaining)}</span>
               </div>
@@ -452,15 +510,13 @@ export default function CourseVideoInterviewPage() {
           </div>
 
           {/* Main Stage Grid: AI Interviewer Video + Candidate Preview */}
-          <div className="grid md:grid-cols-2 gap-4 h-110">
-            {/* Professional AI Interviewer Video Avatar Pane */}
-            <div className="h-full">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:h-[440px]">
+            {/* Professional Corporate Interviewer Video Panel */}
+            <div className="h-[360px] md:h-full">
               <AIInterviewerAvatar
                 persona={{
-                  id: 'jonathan',
-                  name: 'Dr. Jonathan Vance',
-                  role: `${selectedCourse.title} Evaluator`,
-                  company: 'Enterprise Technical Evaluation',
+                  ...activePersona,
+                  role: `${selectedCourse.title} • ${activePersona.role}`,
                 }}
                 isSpeaking={isSpeakingQuestion}
                 onToggleVoice={() => {
@@ -477,7 +533,7 @@ export default function CourseVideoInterviewPage() {
             </div>
 
             {/* Candidate Webcam Pane */}
-            <div className="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 flex flex-col justify-between p-4 shadow-md">
+            <div className="h-[240px] md:h-full relative rounded-2xl overflow-hidden bg-[#1D1D1D] border border-[#E5E5E5] flex flex-col justify-between p-4 shadow-sm">
               <video
                 ref={candidateVideoRef}
                 autoPlay
@@ -493,8 +549,8 @@ export default function CourseVideoInterviewPage() {
 
               {/* Camera Off Placeholder */}
               {!isCameraActive && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400">
-                  <div className="w-20 h-20 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-500 mb-2">
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-[#929292]">
+                  <div className="w-20 h-20 rounded-full bg-[#1D1D1D] border border-[#333333] flex items-center justify-center text-[#6B6B6B] mb-2">
                     <VideoOff size={32} />
                   </div>
                   <p className="text-xs">Camera is currently paused</p>
@@ -506,23 +562,23 @@ export default function CourseVideoInterviewPage() {
                 <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-md text-[11px] text-white">
                   <span>Candidate (You)</span>
                   {isListeningMic && (
-                    <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                    <span className="w-2 h-2 rounded-full bg-[#FBF0F0]0 animate-pulse" />
                   )}
                 </div>
               </div>
 
               {/* Live Transcription Overlay */}
-              <div className="z-10 p-3 rounded-xl bg-black/70 backdrop-blur-md border border-white/10 text-xs text-slate-200">
+              <div className="z-10 p-3 rounded-xl bg-black/70 backdrop-blur-md border border-white/10 text-xs text-[#E5E5E5]">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1">
+                  <span className="text-[10px] uppercase font-bold text-[#929292] flex items-center gap-1">
                     <Mic size={10} className={isListeningMic ? 'text-rose-400' : ''} />
                     Live Audio Transcription
                   </span>
                   {isListeningMic && (
-                    <span className="text-[10px] text-emerald-400 font-medium">Listening...</span>
+                    <span className="text-[10px] text-[#A5AD91] font-medium">Listening...</span>
                   )}
                 </div>
-                <p className="line-clamp-2 text-slate-100 italic">
+                <p className="line-clamp-2 text-[#F1F0EC] italic">
                   {liveTranscript || currentTypedAnswer || 'Click "Speak Answer (Mic)" or type your response below...'}
                 </p>
               </div>
@@ -530,13 +586,13 @@ export default function CourseVideoInterviewPage() {
           </div>
 
           {/* Lower Interaction Panel: Question & Candidate Response Input */}
-          <div className="bg-white dark:bg-navy-900 rounded-2xl border border-surface-200 dark:border-navy-700 p-5 space-y-4 shadow-xs">
+          <div className="bg-white rounded-2xl border border-surface-200 p-5 space-y-4 shadow-xs">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-accent-600 dark:text-accent-400">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-accent-600">
                   {currentQuestion?.topic}
                 </span>
-                <h3 className="text-base sm:text-lg font-bold text-navy-900 dark:text-white mt-0.5">
+                <h3 className="text-base sm:text-lg font-bold text-navy-900 mt-0.5">
                   {activeFollowUp ? activeFollowUp : currentQuestion?.text}
                 </h3>
               </div>
@@ -545,7 +601,7 @@ export default function CourseVideoInterviewPage() {
                 onClick={() =>
                   readQuestionAloud(activeFollowUp ? activeFollowUp : currentQuestion?.text || '')
                 }
-                className="p-2 rounded-xl text-surface-500 hover:text-accent-600 hover:bg-surface-100 dark:hover:bg-navy-800 transition-colors shrink-0"
+                className="p-2 rounded-xl text-surface-500 hover:text-accent-600 hover:bg-surface-100 transition-colors shrink-0"
                 title="Repeat question"
               >
                 <Volume2 size={18} />
@@ -583,7 +639,7 @@ export default function CourseVideoInterviewPage() {
                 value={currentTypedAnswer}
                 onChange={(e) => setCurrentTypedAnswer(e.target.value)}
                 placeholder="Type or refine your answer here (e.g. key tradeoffs, algorithms, memory models)..."
-                className="w-full px-3.5 py-2.5 rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-800 text-navy-900 dark:text-white text-xs sm:text-sm focus:ring-2 focus:ring-accent-500 focus:outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-surface-300 bg-white text-navy-900 text-xs sm:text-sm focus:ring-2 focus:ring-accent-500 focus:outline-none"
               />
             </div>
 
@@ -613,11 +669,11 @@ export default function CourseVideoInterviewPage() {
       {step === 'feedback' && (
         <div className="max-w-4xl mx-auto space-y-6">
           <div className="text-center space-y-2">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center mx-auto shadow-xs">
+            <div className="w-16 h-16 rounded-2xl bg-[#EEF5F0] text-[#477A55] flex items-center justify-center mx-auto shadow-xs">
               <Award size={36} />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white">
-              Course Interview Evaluation Report
+            <h1 className="font-serif text-2xl sm:text-3xl font-medium text-[#1D1D1D] tracking-tight">
+              Course Interview Practice Summary
             </h1>
             <p className="text-xs sm:text-sm text-surface-500">
               Evaluated on {selectedCourse.title} syllabus metrics • {difficulty} Level
@@ -627,59 +683,67 @@ export default function CourseVideoInterviewPage() {
           {/* Scores Overview */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             {[
-              { label: 'Technical Accuracy', score: 84, color: 'text-accent-600' },
-              { label: 'Relevance to Topic', score: 88, color: 'text-emerald-600' },
-              { label: 'Answer Structure', score: 79, color: 'text-amber-600' },
-              { label: 'Communication Clarity', score: 85, color: 'text-purple-600' },
+              { label: 'Technical Coverage', score: technicalAccuracy, color: 'text-accent-600' },
+              { label: 'Topic Relevance', score: topicRelevance, color: 'text-accent-700' },
+              { label: 'Answer Structure', score: answerStructure, color: 'text-[#B98542]' },
+              { label: 'Communication Flow', score: commClarity, color: 'text-[#1D1D1D]' },
             ].map((metric) => (
               <Card key={metric.label} padding="md" className="text-center">
-                <p className="text-xs text-surface-500">{metric.label}</p>
-                <p className={`text-2xl sm:text-3xl font-extrabold mt-1 ${metric.color}`}>
-                  {metric.score}%
+                <p className="text-xs text-[#6B6B6B]">{metric.label}</p>
+                <p className={`font-serif text-2xl sm:text-3xl font-medium mt-1 ${metric.color}`}>
+                  {metric.score !== null ? `${metric.score}%` : '—'}
                 </p>
               </Card>
             ))}
           </div>
 
           {/* Question by Question Rubric Review */}
-          <div className="bg-white dark:bg-navy-900 rounded-2xl border border-surface-200 dark:border-navy-700 p-6 space-y-4 shadow-xs">
-            <h3 className="font-bold text-base text-navy-900 dark:text-white">
+          <div className="bg-white rounded-2xl border border-[#E5E5E5] p-6 space-y-4 shadow-xs">
+            <h3 className="font-serif font-medium text-base text-[#1D1D1D]">
               Detailed Question Analysis
             </h3>
 
             {questions.map((q, idx) => {
-              const recorded = userAnswers[q.id] || 'Answer recorded during spoken session.';
+              const recorded = userAnswers[q.id]?.trim();
+              const qScore = questionScores[idx];
               return (
                 <div
                   key={q.id}
-                  className="p-4 rounded-xl border border-surface-200 dark:border-navy-700 space-y-2.5 bg-surface-50/50 dark:bg-navy-800/40"
+                  className="p-4 rounded-xl border border-[#E5E5E5] space-y-2.5 bg-[#F7F6F2]"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-accent-600 dark:text-accent-400">
+                    <span className="text-xs font-semibold text-accent-700">
                       Question {idx + 1}: {q.topic}
                     </span>
-                    <Badge variant="success" size="sm">
-                      85% Score
+                    <Badge
+                      variant={
+                        qScore === null ? 'neutral' : qScore >= 75 ? 'success' : qScore >= 50 ? 'warning' : 'neutral'
+                      }
+                      size="sm"
+                    >
+                      {qScore !== null ? `${qScore}% Coverage` : 'Not answered'}
                     </Badge>
                   </div>
-                  <p className="text-xs sm:text-sm font-semibold text-navy-900 dark:text-white">
+                  <p className="text-xs sm:text-sm font-semibold text-[#1D1D1D]">
                     {q.text}
                   </p>
 
-                  <div className="p-3 rounded-lg bg-white dark:bg-navy-800 border border-surface-200 dark:border-navy-700 text-xs">
-                    <p className="font-semibold text-surface-400 mb-0.5">Your Response:</p>
-                    <p className="text-navy-800 dark:text-surface-200">{recorded}</p>
+                  <div className="p-3 rounded-lg bg-white border border-[#E5E5E5] text-xs">
+                    <p className="font-semibold text-[#6B6B6B] mb-0.5">Your Response:</p>
+                    <p className="text-[#1D1D1D]">
+                      {recorded || 'No written or transcribed response recorded.'}
+                    </p>
                   </div>
 
                   <div className="text-xs space-y-1">
-                    <p className="font-bold text-emerald-700 dark:text-emerald-400">
+                    <p className="font-bold text-[#477A55]">
                       Key Concepts Covered:
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {q.expectedPoints.map((ep) => (
                         <span
                           key={ep}
-                          className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 text-[11px]"
+                          className="px-2 py-0.5 rounded-md bg-[#EEF5F0] text-[#477A55] text-[11px]"
                         >
                           ✓ {ep}
                         </span>

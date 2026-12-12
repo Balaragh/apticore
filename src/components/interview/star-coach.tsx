@@ -104,22 +104,22 @@ export function STARCoach({
   const currentSection = STAR_SECTIONS.find((s) => s.key === activePillar)!;
 
   return (
-    <div className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden shadow-xs font-sans text-[#172033]">
+    <div className="bg-white border border-[#E5E5E5] rounded-xl overflow-hidden shadow-xs font-sans text-[#1D1D1D]">
       {/* Header */}
-      <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+      <div className="px-4 py-3 bg-[#F7F6F2] border-b border-[#E5E5E5] flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg bg-accent-600/10 text-accent-600 flex items-center justify-center font-bold text-xs border border-accent-600/20">
             STAR
           </div>
           <div>
-            <h4 className="text-sm font-bold text-[#172033] flex items-center gap-1.5">
+            <h4 className="text-sm font-bold text-[#1D1D1D] flex items-center gap-1.5">
               STAR Answer Coach
               <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-accent-600/10 text-accent-600">
                 Practice Guide
               </span>
             </h4>
             {!compact && (
-              <p className="text-[11px] text-[#64748B]">
+              <p className="text-[11px] text-[#6B6B6B]">
                 Structure compelling behavioral stories: Situation, Task, Action, and Measurable Result.
               </p>
             )}
@@ -129,7 +129,7 @@ export function STARCoach({
         <div className="flex items-center gap-1.5">
           <button
             onClick={handleCopy}
-            className="p-1.5 rounded-lg text-[#64748B] hover:text-[#172033] hover:bg-white transition-colors text-xs flex items-center gap-1"
+            className="p-1.5 rounded-lg text-[#6B6B6B] hover:text-[#1D1D1D] hover:bg-white transition-colors text-xs flex items-center gap-1"
             title="Copy STAR structure"
           >
             {copied ? <Check size={14} className="text-success-600" /> : <Copy size={14} />}
@@ -147,7 +147,7 @@ export function STARCoach({
       </div>
 
       {/* Pillar Tabs */}
-      <div className="grid grid-cols-4 border-b border-[#E2E8F0] bg-[#F8FAFC]">
+      <div className="grid grid-cols-4 border-b border-[#E5E5E5] bg-[#F7F6F2]">
         {STAR_SECTIONS.map((sec) => {
           const hasContent = Boolean(starData[sec.key]?.trim());
           const isActive = activePillar === sec.key;
@@ -158,7 +158,7 @@ export function STARCoach({
               className={`py-2 px-2 text-center transition-colors border-b-2 relative ${
                 isActive
                   ? 'border-accent-600 text-accent-600 bg-white font-bold'
-                  : 'border-transparent text-[#64748B] hover:text-[#172033]'
+                  : 'border-transparent text-[#6B6B6B] hover:text-[#1D1D1D]'
               }`}
             >
               <div className="flex items-center justify-center gap-1">
@@ -177,7 +177,7 @@ export function STARCoach({
 
       {/* Active Pillar Editor */}
       <div className="p-4 space-y-3">
-        <div className="flex items-start gap-2 text-xs text-[#64748B] bg-[#F8FAFC] p-2.5 rounded-lg border border-[#E2E8F0]">
+        <div className="flex items-start gap-2 text-xs text-[#6B6B6B] bg-[#F7F6F2] p-2.5 rounded-lg border border-[#E5E5E5]">
           <Info size={15} className="text-accent-600 shrink-0 mt-0.5" />
           <p className="leading-relaxed">{currentSection.prompt}</p>
         </div>
@@ -188,9 +188,9 @@ export function STARCoach({
             onChange={(e) => handleChange(activePillar, e.target.value)}
             placeholder={`Example: ${currentSection.starter}`}
             rows={compact ? 3 : 4}
-            className="w-full text-xs sm:text-sm bg-white border border-[#E2E8F0] rounded-lg p-2.5 text-[#172033] placeholder-[#64748B] focus:outline-none focus:ring-1 focus:ring-accent-600 resize-none"
+            className="w-full text-xs sm:text-sm bg-white border border-[#E5E5E5] rounded-lg p-2.5 text-[#1D1D1D] placeholder-[#6B6B6B] focus:outline-none focus:ring-1 focus:ring-accent-600 resize-none"
           />
-          <div className="flex items-center justify-between text-[11px] text-[#64748B] mt-1">
+          <div className="flex items-center justify-between text-[11px] text-[#6B6B6B] mt-1">
             <span>
               {(starData[activePillar] || '').length} characters
             </span>
@@ -209,9 +209,9 @@ export function STARCoach({
 
         {/* Sample Guidance Drawer if available */}
         {sampleGuide && (
-          <div className="mt-2 pt-2 border-t border-[#E2E8F0]">
+          <div className="mt-2 pt-2 border-t border-[#E5E5E5]">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1">
+              <span className="text-[11px] font-semibold text-[#6B6B6B] flex items-center gap-1">
                 <Lightbulb size={12} className="text-warning-600" />
                 Sample Answer Model:
               </span>
@@ -231,7 +231,7 @@ export function STARCoach({
                 Use sample response
               </button>
             </div>
-            <p className="text-[11px] text-[#64748B] italic mt-1 bg-[#F8FAFC] p-2 rounded border border-[#E2E8F0]">
+            <p className="text-[11px] text-[#6B6B6B] italic mt-1 bg-[#F7F6F2] p-2 rounded border border-[#E5E5E5]">
               "{sampleGuide[activePillar]}"
             </p>
           </div>

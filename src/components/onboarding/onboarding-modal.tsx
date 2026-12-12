@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Sparkles, Check, ArrowRight, Target, Briefcase, MessageSquare } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { saveOnboardingProfile } from '@/lib/storage';
+import { analyticsApi } from '@/services/interview.api';
 import type { InterviewType } from '@/types';
 import toast from 'react-hot-toast';
 
@@ -40,56 +40,56 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
 
   if (!isOpen) return null;
 
-  const handleFinish = () => {
+  const handleFinish = async () => {
     const finalRole = targetRole === 'Custom Role' && customRole.trim() ? customRole.trim() : targetRole;
-    saveOnboardingProfile({
-      targetRole: finalRole,
-      preferredInterviewType: preferredType,
-      dailyQuestionGoal: dailyGoalChoice,
-      completedOnboarding: true,
-    });
-    toast.success(`Preparation profile initialized for ${finalRole}!`);
+    try {
+      await analyticsApi.updateProgress({
+        targetRole: finalRole,
+        preferredInterviewType: preferredType,
+        practiceGoal: {
+          targetQuestions: dailyGoalChoice,
+          targetMinutes: dailyGoalChoice * 6,
+        },
+      });
+      toast.success(`Preparation profile saved for ${finalRole}.`);
+    } catch {
+      toast.error('Could not save onboarding preferences.');
+    }
     onClose();
   };
 
   const handleSkip = () => {
-    saveOnboardingProfile({
-      targetRole: 'Frontend Developer',
-      preferredInterviewType: 'technical',
-      dailyQuestionGoal: 5,
-      completedOnboarding: true,
-    });
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/40 backdrop-blur-xs font-sans text-[#172033]">
-      <div className="w-full max-w-lg bg-white rounded-2xl border border-[#E2E8F0] shadow-xl overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1D1D1D]/40 backdrop-blur-xs font-sans text-[#1D1D1D]">
+      <div className="w-full max-w-lg bg-white rounded-2xl border border-[#E5E5E5] shadow-xl overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="p-6 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between">
+        <div className="p-6 border-b border-[#E5E5E5] bg-[#F7F6F2] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-accent-600/10 text-accent-600 flex items-center justify-center border border-accent-600/20">
-              <Sparkles size={18} />
+            <div className="w-8 h-8 rounded-lg bg-[#F1F0EC] text-[#1D1D1D] flex items-center justify-center border border-[#E5E5E5]">
+              <Sparkles size={17} />
             </div>
             <div>
-              <h3 className="font-bold text-base text-[#172033]">
+              <h3 className="font-serif font-medium text-base text-[#1D1D1D]">
                 Personalize Your Practice Path
               </h3>
-              <p className="text-xs text-[#64748B]">Step {step} of 3 • Takes under 1 minute</p>
+              <p className="text-xs text-[#6B6B6B]">Step {step} of 3 • Takes under 1 minute</p>
             </div>
           </div>
           <button
             onClick={handleSkip}
-            className="text-xs text-[#64748B] hover:text-[#172033]"
+            className="text-xs font-medium text-[#6B6B6B] hover:text-[#1D1D1D]"
           >
             Skip
           </button>
         </div>
 
         {/* Step Indicator */}
-        <div className="w-full bg-[#E2E8F0] h-1">
+        <div className="w-full bg-[#F1F0EC] h-1">
           <div
-            className="bg-accent-600 h-1 transition-all duration-300"
+            className="bg-[#A5AD91] h-1 transition-all duration-300"
             style={{ width: `${(step / 3) * 100}%` }}
           />
         </div>
@@ -100,11 +100,11 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
           {step === 1 && (
             <div className="space-y-3">
               <div>
-                <h4 className="font-bold text-sm text-[#172033] flex items-center gap-1.5">
-                  <Briefcase size={16} className="text-accent-600" />
+                <h4 className="font-medium text-sm text-[#1D1D1D] flex items-center gap-1.5">
+                  <Briefcase size={16} className="text-[#1D1D1D]" />
                   What role are you currently preparing for?
                 </h4>
-                <p className="text-xs text-[#64748B] mt-0.5">
+                <p className="text-xs text-[#6B6B6B] mt-0.5">
                   We will prioritize interview questions and roadmap topics for this specialty.
                 </p>
               </div>
@@ -115,15 +115,15 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
                     key={role}
                     type="button"
                     onClick={() => setTargetRole(role)}
-                    className={`p-3 rounded-xl border text-left text-xs font-semibold transition-all ${
+                    className={`p-3 rounded-xl border text-left text-xs font-medium transition-all ${
                       targetRole === role
-                        ? 'border-accent-600 bg-accent-600/10 text-accent-600 ring-1 ring-accent-600'
-                        : 'border-[#E2E8F0] hover:border-[#CBD5E1] text-[#172033] bg-white'
+                        ? 'border-[#1D1D1D] bg-[#F5F6F1] text-[#1D1D1D] ring-1 ring-[#A5AD91]'
+                        : 'border-[#E5E5E5] hover:border-[#D4D4D4] text-[#1D1D1D] bg-white'
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <span>{role}</span>
-                      {targetRole === role && <Check size={14} className="text-accent-600" />}
+                      {targetRole === role && <Check size={14} className="text-[#477A55]" />}
                     </div>
                   </button>
                 ))}
@@ -136,7 +136,7 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
                     value={customRole}
                     onChange={(e) => setCustomRole(e.target.value)}
                     placeholder="Enter custom title (e.g. iOS Engineer, DevOps)"
-                    className="w-full text-xs p-2.5 rounded-lg border border-[#E2E8F0] bg-white text-[#172033] focus:outline-none focus:ring-1 focus:ring-accent-600"
+                    className="w-full text-xs p-2.5 rounded-lg border border-[#E5E5E5] bg-white text-[#1D1D1D] focus:outline-none focus:ring-1 focus:ring-[#1D1D1D]"
                   />
                 </div>
               )}
@@ -147,11 +147,11 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
           {step === 2 && (
             <div className="space-y-3">
               <div>
-                <h4 className="font-bold text-sm text-[#172033] flex items-center gap-1.5">
-                  <MessageSquare size={16} className="text-accent-600" />
+                <h4 className="font-medium text-sm text-[#1D1D1D] flex items-center gap-1.5">
+                  <MessageSquare size={16} className="text-[#1D1D1D]" />
                   What type of rounds do you want to train first?
                 </h4>
-                <p className="text-xs text-[#64748B] mt-0.5">
+                <p className="text-xs text-[#6B6B6B] mt-0.5">
                   You can change this anytime before every practice round.
                 </p>
               </div>
@@ -164,15 +164,15 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
                     onClick={() => setPreferredType(t.type)}
                     className={`w-full p-3 rounded-xl border text-left text-xs transition-all ${
                       preferredType === t.type
-                        ? 'border-accent-600 bg-accent-600/10 text-accent-600 ring-1 ring-accent-600'
-                        : 'border-[#E2E8F0] hover:border-[#CBD5E1] text-[#172033] bg-white'
+                        ? 'border-[#1D1D1D] bg-[#F5F6F1] text-[#1D1D1D] ring-1 ring-[#A5AD91]'
+                        : 'border-[#E5E5E5] hover:border-[#D4D4D4] text-[#1D1D1D] bg-white'
                     }`}
                   >
-                    <div className="flex items-center justify-between font-bold">
+                    <div className="flex items-center justify-between font-medium">
                       <span>{t.label}</span>
-                      {preferredType === t.type && <Check size={14} className="text-accent-600" />}
+                      {preferredType === t.type && <Check size={14} className="text-[#477A55]" />}
                     </div>
-                    <p className="text-[11px] text-[#64748B] mt-0.5 font-normal">
+                    <p className="text-[11px] text-[#6B6B6B] mt-0.5 font-normal">
                       {t.desc}
                     </p>
                   </button>
@@ -185,11 +185,11 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
           {step === 3 && (
             <div className="space-y-3">
               <div>
-                <h4 className="font-bold text-sm text-[#172033] flex items-center gap-1.5">
-                  <Target size={16} className="text-accent-600" />
+                <h4 className="font-medium text-sm text-[#1D1D1D] flex items-center gap-1.5">
+                  <Target size={16} className="text-[#1D1D1D]" />
                   Set a daily practice goal
                 </h4>
-                <p className="text-xs text-[#64748B] mt-0.5">
+                <p className="text-xs text-[#6B6B6B] mt-0.5">
                   Consistent small sessions lead to highest interview retention and confidence.
                 </p>
               </div>
@@ -200,15 +200,15 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
                     key={g.questions}
                     type="button"
                     onClick={() => setDailyGoalChoice(g.questions)}
-                    className={`w-full p-3.5 rounded-xl border text-left text-xs transition-all ${
+                    className={`w-full p-3.5 rounded-xl border text-left text-xs font-medium transition-all ${
                       dailyGoalChoice === g.questions
-                        ? 'border-accent-600 bg-accent-600/10 text-accent-600 ring-1 ring-accent-600 font-bold'
-                        : 'border-[#E2E8F0] hover:border-[#CBD5E1] text-[#172033] bg-white'
+                        ? 'border-[#1D1D1D] bg-[#F5F6F1] text-[#1D1D1D] ring-1 ring-[#A5AD91]'
+                        : 'border-[#E5E5E5] hover:border-[#D4D4D4] text-[#1D1D1D] bg-white'
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <span>{g.label}</span>
-                      {dailyGoalChoice === g.questions && <Check size={15} className="text-accent-600" />}
+                      {dailyGoalChoice === g.questions && <Check size={15} className="text-[#477A55]" />}
                     </div>
                   </button>
                 ))}
@@ -218,20 +218,19 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between">
+        <div className="p-4 border-t border-[#E5E5E5] bg-[#F7F6F2] flex items-center justify-between">
           {step > 1 ? (
             <Button
               variant="outline"
               size="sm"
               onClick={() => setStep((prev) => (prev - 1) as any)}
-              className="text-xs bg-white border-[#E2E8F0] text-[#172033]"
             >
               Back
             </Button>
           ) : (
             <button
               onClick={handleSkip}
-              className="text-xs text-[#64748B] hover:text-[#172033]"
+              className="text-xs font-medium text-[#6B6B6B] hover:text-[#1D1D1D]"
             >
               Set up later
             </button>
@@ -242,7 +241,6 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
               size="sm"
               onClick={() => setStep((prev) => (prev + 1) as any)}
               rightIcon={<ArrowRight size={14} />}
-              className="bg-accent-600 hover:bg-accent-700 text-white text-xs"
             >
               Continue
             </Button>
@@ -251,7 +249,6 @@ export function OnboardingModal({ isOpen, onClose }: OnboardingModalProps) {
               size="sm"
               onClick={handleFinish}
               rightIcon={<Check size={14} />}
-              className="bg-accent-600 hover:bg-accent-700 text-white text-xs"
             >
               Complete Setup
             </Button>

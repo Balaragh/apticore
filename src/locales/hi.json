@@ -6,6 +6,10 @@
     "mockInterview": "AI मॉक साक्षात्कार",
     "resumeAnalyzer": "बायोडाटा विश्लेषक & ATS",
     "resumePractice": "बायोडाटा प्रश्न अभ्यास",
+    "resumeQuestions": "बायोडाटा आधारित प्रश्न",
+    "interviewModes": "साक्षात्कार मोड हब",
+    "aiVideoInterview": "AI वीडियो साक्षात्कार",
+    "livePeerInterview": "लाइव मानव साक्षात्कार",
     "aptitude": "योग्यता परीक्षा (Aptitude)",
     "groupDiscussion": "AI समूह चर्चा (GD)",
     "assistant": "AI आवाज सहायक",
@@ -37,7 +41,6 @@
     "rememberMe": "मुझे याद रखें",
     "forgotPassword": "पासवर्ड भूल गए?",
     "signInButton": "AptiCore में साइन इन करें",
-    "demoLogin": "त्वरित डेमो लॉगिन आज़माएं",
     "noAccount": "क्या आपका खाता नहीं है?",
     "registerHere": "नया खाता बनाएं",
     "registerTitle": "अपनी साक्षात्कार तैयारी शुरू करें",
@@ -83,6 +86,9 @@
     "launchGd": "AI समूह चर्चा में भाग लें",
     "launchGdDesc": "AI साथियों के साथ बहु-व्यक्तिगत चर्चा का अभ्यास करें",
     "continueCourse": "सक्रिय कोर्स जारी रखें",
+    "continueLearning": "अध्ययन जारी रखें",
+    "practiceGoals": "दैनिक अभ्यास लक्ष्य",
+    "aptitudeScores": "योग्यता परीक्षा तैयारी",
     "nextMilestone": "अगला लक्ष्य मील का पत्थर",
     "resumeChecklist": "बायोडाटा सुधार चेकलिस्ट",
     "recentInterviews": "हाल के साक्षात्कार सत्र",
@@ -156,7 +162,7 @@
     "sessionReport": "अभ्यास सिमुलेशन रिपोर्ट",
     "scoreLabel": "मूल्यांकन स्कोर",
     "compositeRating": "समग्र रेटिंग",
-    "benchmarkNotice": "आपका प्रदर्शन मूल्यांकन किए गए शीर्ष 18% उम्मीदवारों में आता है।",
+    "benchmarkNotice": "पूर्ण किए गए सत्र के मूल्यांकन मानदंडों पर आधारित।",
     "techAccuracy": "तकनीकी सटीकता",
     "relevance": "प्रश्न के अनुरूप प्रासंगिकता",
     "communication": "संचार & स्पष्टता",
@@ -300,7 +306,6 @@
     "continue": "जारी रखें",
     "loading": "लोड हो रहा है...",
     "success": "कार्रवाई सफलतापूर्वक पूरी हुई!",
-    "error": "एक अनपेक्षित त्रुटि हुई। कृपया पुनः प्रयास करें।",
-    "demoBadge": "डेमो मोड सक्रिय"
+    "error": "एक अनपेक्षित त्रुटि हुई। कृपया पुनः प्रयास करें।"
   }
 }

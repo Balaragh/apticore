@@ -6,12 +6,12 @@ interface BadgeProps {
 }
 
 const variantClasses = {
-  default: 'bg-surface-100 text-[#172033] border border-surface-200',
-  neutral: 'bg-surface-100 text-[#64748B] border border-surface-200',
-  success: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-  warning: 'bg-amber-50 text-amber-700 border border-amber-200',
-  error:   'bg-red-50 text-red-700 border border-red-200',
-  accent:  'bg-accent-50 text-accent-700 border border-accent-200',
+  default: 'bg-[#F1F0EC] text-[#1D1D1D] border border-[#E5E5E5]',
+  neutral: 'bg-[#F1F0EC] text-[#6B6B6B] border border-[#E5E5E5]',
+  success: 'bg-[#EEF5F0] text-[#477A55] border border-[#C8DFCE]',
+  warning: 'bg-[#FBF5EC] text-[#B98542] border border-[#EAD5B3]',
+  error:   'bg-[#FBF0F0] text-[#B94A48] border border-[#E8C5C4]',
+  accent:  'bg-[#F5F6F1] text-[#1D1D1D] border border-[#A5AD91]/50',
 };
 
 const sizeClasses = {

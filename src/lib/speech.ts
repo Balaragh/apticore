@@ -21,12 +21,15 @@ export function speakQuestion(
   text: string,
   onEnd?: () => void,
   lang: VoiceLanguage = 'en',
-  rate: number = 0.95
+  rate: number = 0.95,
+  preferredGender?: 'female' | 'male',
+  pitch?: number
 ): () => void {
   voiceService.speak(text, {
     lang,
+    preferredGender,
     rate,
-    pitch: 1.05,
+    pitch: pitch ?? (preferredGender === 'male' ? 0.95 : 1.04),
     onEnd,
     onError: () => onEnd?.(),
   });

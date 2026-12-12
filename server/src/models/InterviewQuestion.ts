@@ -22,6 +22,9 @@ export interface IInterviewQuestion extends Document {
     action: string;
     result: string;
   };
+  topic?: string;
+  role?: string;
+  tags?: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -31,7 +34,7 @@ const interviewQuestionSchema = new Schema<IInterviewQuestion>(
     userId: {
       type: Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      required: false,
       index: true,
     },
     resumeId: {
@@ -60,6 +63,20 @@ const interviewQuestionSchema = new Schema<IInterviewQuestion>(
       enum: ['easy', 'medium', 'hard'],
       default: 'medium',
       index: true,
+    },
+    topic: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    role: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    tags: {
+      type: [String],
+      default: [],
     },
     sourceContext: {
       type: String,
@@ -105,6 +122,9 @@ const interviewQuestionSchema = new Schema<IInterviewQuestion>(
         ret.id = ret._id.toString();
         ret.text = ret.questionText; // Alias for frontend compatibility
         ret.type = ret.category; // Alias for frontend compatibility
+        ret.topic = ret.topic || (ret.expectedSkills && ret.expectedSkills[0]) || ret.sourceContext || 'General';
+        ret.role = ret.role || '';
+        ret.tags = ret.tags && ret.tags.length > 0 ? ret.tags : ret.expectedSkills || [];
         delete ret._id;
         delete ret.__v;
         return ret;

@@ -27,10 +27,9 @@ const storage = multer.diskStorage({
 const ALLOWED_MIME_TYPES = [
   'application/pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/msword',
 ];
 
-const ALLOWED_EXTENSIONS = ['.pdf', '.docx', '.doc'];
+const ALLOWED_EXTENSIONS = ['.pdf', '.docx'];
 
 function fileFilter(_req: Request, file: Express.Multer.File, cb: FileFilterCallback) {
   const ext = path.extname(file.originalname).toLowerCase();
@@ -113,12 +112,30 @@ export function handleResumeUpload(req: Request, res: Response, next: NextFuncti
       return;
     }
 
+    // Reject empty files
+    if (req.file.size === 0) {
+      if (fs.existsSync(req.file.path)) {
+        try {
+          fs.unlinkSync(req.file.path);
+        } catch {}
+      }
+      sendError(res, 'The uploaded document is empty (0 bytes). Please upload a valid resume.', 400, 'EMPTY_FILE');
+      return;
+    }
+
+    // Sanitize original filename to prevent path traversal, control chars, and header injection
+    const rawName = (req.file.originalname || '').replace(/[\x00-\x1f\x7f]/g, '');
+    const cleanBasename = path.basename(rawName).replace(/[\\/]/g, '_').trim();
+    req.file.originalname = cleanBasename || 'resume.pdf';
+
     // Verify magic bytes
     const { isValid, detectedMime } = await verifyFileSignature(req.file.path);
     if (!isValid) {
       // Delete malicious or invalid file immediately
       if (fs.existsSync(req.file.path)) {
-        fs.unlinkSync(req.file.path);
+        try {
+          fs.unlinkSync(req.file.path);
+        } catch {}
       }
       sendError(
         res,

@@ -2,13 +2,16 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Sparkles, Play, Video, MessageSquare, BookOpen, Layers, Check, Plus,
-  ChevronRight, UserCheck, HelpCircle, ArrowLeft, Clock, ShieldCheck, FileText
+  ChevronRight, UserCheck, HelpCircle, ArrowLeft, Clock, ShieldCheck, FileText, Loader2
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { DEMO_RESUME_ANALYSIS, INTERVIEWER_PERSONAS } from '@/lib/mock-data';
+import { INTERVIEWER_PERSONAS, getPersonaById } from '@/lib/personas';
+import { InterviewerSelector } from '@/components/interview/interviewer-selector';
+import { resumeApi } from '@/services/resume.api';
+import { interviewApi } from '@/services/interview.api';
 import { useLanguage } from '@/contexts/language-context';
 import type { InterviewConfig, InterviewType, Difficulty, PracticeMode } from '@/types';
 import toast from 'react-hot-toast';
@@ -33,7 +36,7 @@ export default function InterviewSetupPage() {
   const navigate = useNavigate();
   const { t, language } = useLanguage();
 
-  const [practiceMode, setPracticeMode] = useState<PracticeMode>('video');
+  const [practiceMode, setPracticeMode] = useState<PracticeMode>('mock');
   const [selectedRole, setSelectedRole] = useState('Frontend Developer');
   const [customRole, setCustomRole] = useState('');
   const [selectedType, setSelectedType] = useState<InterviewType>('mixed');
@@ -43,6 +46,8 @@ export default function InterviewSetupPage() {
   const [questionCount, setQuestionCount] = useState<number>(5);
   const [durationMinutes, setDurationMinutes] = useState<number>(15);
   const [selectedPersona, setSelectedPersona] = useState('sarah');
+  const [isLoadingResume, setIsLoadingResume] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
 
   // Check if saved config exists
   useEffect(() => {
@@ -50,10 +55,20 @@ export default function InterviewSetupPage() {
     if (saved) {
       try {
         const c: InterviewConfig = JSON.parse(saved);
-        if (c.role) setSelectedRole(c.role);
+        if (c.mode) setPracticeMode(c.mode);
+        if (c.role) {
+          if (primaryRoles.includes(c.role) && c.role !== 'Custom Role') {
+            setSelectedRole(c.role);
+          } else {
+            setSelectedRole('Custom Role');
+            setCustomRole(c.role);
+          }
+        }
         if (c.type) setSelectedType(c.type);
         if (c.difficulty) setSelectedDifficulty(c.difficulty);
         if (c.questionCount) setQuestionCount(c.questionCount);
+        if (c.durationMinutes) setDurationMinutes(c.durationMinutes);
+        if (c.interviewerId) setSelectedPersona(c.interviewerId);
         if (c.technologies && c.technologies.length) setSelectedTechs(c.technologies);
       } catch {}
     }
@@ -80,20 +95,47 @@ export default function InterviewSetupPage() {
     setCustomTech('');
   };
 
-  const handleLoadFromResume = () => {
-    setSelectedRole(DEMO_RESUME_ANALYSIS.targetRole);
-    setSelectedTechs(['React', 'TypeScript', 'Testing', 'State Management', 'Web Vitals']);
-    setSelectedDifficulty('medium');
-    toast.success(
-      language === 'ta'
-        ? `Resume-லிருந்து "${DEMO_RESUME_ANALYSIS.targetRole}" ரோல் ஏற்றப்பட்டது!`
-        : language === 'hi'
-        ? `रिज्यूमे से "${DEMO_RESUME_ANALYSIS.targetRole}" रोल लोड किया गया!`
-        : `Loaded target role "${DEMO_RESUME_ANALYSIS.targetRole}" and topics from Resume Analysis!`
-    );
+  const handleLoadFromResume = async () => {
+    try {
+      setIsLoadingResume(true);
+      const resumes = await resumeApi.listResumes();
+      if (!resumes || resumes.length === 0) {
+        toast.error(
+          language === 'ta'
+            ? 'பதிவேற்றப்பட்ட resume எதுவும் கிடைக்கவில்லை. முதலில் Resume Analyzer-இல் பதிவேற்றவும்.'
+            : language === 'hi'
+            ? 'कोई अपलोड किया गया रिज्यूमे नहीं मिला। पहले रिज्यूमे एनालाइज़र में अपलोड करें।'
+            : 'No uploaded resume found. Upload a resume in Resume Analyzer first.'
+        );
+        return;
+      }
+
+      const latest = resumes[0];
+      const role = latest.targetRole || 'Full Stack Developer';
+      const parsedSkillNames = (latest.parsedSkills || []).map((s) => s.name);
+      const skills = parsedSkillNames.length > 0
+        ? parsedSkillNames.slice(0, 6)
+        : ['React', 'TypeScript', 'Node.js', 'System Design'];
+
+      setSelectedRole(role);
+      setSelectedTechs(skills);
+      setSelectedDifficulty('medium');
+
+      toast.success(
+        language === 'ta'
+          ? `Resume-லிருந்து "${role}" ரோல் மற்றும் திறன்கள் ஏற்றப்பட்டது!`
+          : language === 'hi'
+          ? `रिज्यूमे से "${role}" रोल और कौशल लोड किए गए!`
+          : `Loaded target role "${role}" and skills from your resume!`
+      );
+    } catch {
+      toast.error('Failed to load resume analysis. Please select role manually.');
+    } finally {
+      setIsLoadingResume(false);
+    }
   };
 
-  const handleStartInterview = (chosenMode?: PracticeMode) => {
+  const handleStartInterview = async (chosenMode?: PracticeMode) => {
     const modeToUse = chosenMode || practiceMode;
     const roleToUse = selectedRole === 'Custom Role' && customRole.trim() ? customRole.trim() : selectedRole;
 
@@ -113,16 +155,38 @@ export default function InterviewSetupPage() {
     sessionStorage.setItem('apticore_interviewer_persona', selectedPersona);
 
     if (modeToUse === 'video') {
-      navigate('/interview/course-video');
+      navigate('/interview/video');
     } else if (modeToUse === 'question') {
-      navigate('/questions');
+      const params = new URLSearchParams({
+        role: roleToUse,
+        type: selectedType,
+        difficulty: selectedDifficulty,
+      });
+      navigate(`/questions?${params.toString()}`);
     } else {
-      navigate('/interview/mock');
+      try {
+        setIsStarting(true);
+        const session = await interviewApi.createSession({
+          title: `${roleToUse} Mock Interview`,
+          role: roleToUse,
+          targetRole: roleToUse,
+          type: selectedType,
+          difficulty: selectedDifficulty,
+          technologies: selectedTechs,
+          questionCount,
+          durationMinutes,
+        });
+        navigate(`/interview/session?sessionId=${session.id}`);
+      } catch (err: any) {
+        toast.error(err.message || 'Failed to create interview session');
+      } finally {
+        setIsStarting(false);
+      }
     }
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-16 font-sans text-[#172033]">
+    <div className="max-w-4xl mx-auto space-y-6 pb-16 font-sans text-[#1D1D1D]">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -130,12 +194,12 @@ export default function InterviewSetupPage() {
             <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-accent-600/10 text-accent-600 border border-accent-600/20">
               {language === 'ta' ? 'அமர்வு அமைப்புகள்' : language === 'hi' ? 'सत्र कॉन्फ़िगरेशन' : 'Session Configuration'}
             </span>
-            <span className="text-xs text-[#64748B]">Step 1 of 2</span>
+            <span className="text-xs text-[#6B6B6B]">Step 1 of 2</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#172033] mt-1">
+          <h1 className="font-serif text-2xl sm:text-3xl font-medium text-[#1D1D1D] mt-1 tracking-tight">
             {t('interviewSetup.title', 'Configure Interview Practice')}
           </h1>
-          <p className="text-[#64748B] text-sm mt-0.5">
+          <p className="text-[#6B6B6B] text-sm mt-0.5">
             {t('interviewSetup.subtitle', 'Tailor questions to your target position, difficulty level, and practice preference.')}
           </p>
         </div>
@@ -144,17 +208,20 @@ export default function InterviewSetupPage() {
         <Button
           variant="outline"
           size="sm"
+          disabled={isLoadingResume}
           onClick={handleLoadFromResume}
-          leftIcon={<FileText size={15} className="text-accent-600" />}
-          className="self-start sm:self-auto text-xs bg-white border-[#E2E8F0] text-[#172033] hover:bg-[#F8FAFC]"
+          leftIcon={isLoadingResume ? <Loader2 size={15} className="animate-spin text-accent-600" /> : <FileText size={15} className="text-accent-600" />}
+          className="self-start sm:self-auto text-xs bg-white border-[#E5E5E5] text-[#1D1D1D] hover:bg-[#F7F6F2]"
         >
-          {language === 'ta' ? 'Resume-லிருந்து ஏற்று' : language === 'hi' ? 'रिज्यूमे से लोड करें' : 'Load from Resume Analysis'}
+          {isLoadingResume
+            ? (language === 'ta' ? 'ஏற்றப்படுகிறது...' : language === 'hi' ? 'लोड हो रहा है...' : 'Loading Resume...')
+            : (language === 'ta' ? 'Resume-லிருந்து ஏற்று' : language === 'hi' ? 'रिज्यूमे से लोड करें' : 'Load from Resume Analysis')}
         </Button>
       </div>
 
       {/* 1. Practice Mode Selection */}
-      <Card padding="md" className="bg-white border-[#E2E8F0] shadow-xs">
-        <CardTitle className="text-sm font-bold text-[#172033] flex items-center gap-2 mb-3">
+      <Card padding="md" className="bg-white border-[#E5E5E5] shadow-xs">
+        <CardTitle className="text-sm font-bold text-[#1D1D1D] flex items-center gap-2 mb-3">
           <Sparkles size={16} className="text-accent-600" />
           {language === 'ta' ? 'பயிற்சி முறையைத் தேர்ந்தெடுக்கவும்' : language === 'hi' ? 'अभ्यास मोड चुनें' : 'Select Practice Mode'}
         </CardTitle>
@@ -190,13 +257,13 @@ export default function InterviewSetupPage() {
               className={`p-4 rounded-xl border text-left transition-all relative flex flex-col justify-between ${
                 practiceMode === mode.id
                   ? 'border-accent-600 bg-accent-600/5 ring-2 ring-accent-600 shadow-xs'
-                  : 'border-[#E2E8F0] hover:border-[#CBD5E1] bg-white'
+                  : 'border-[#E5E5E5] hover:border-[#D4D4D4] bg-white'
               }`}
             >
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                    practiceMode === mode.id ? 'bg-accent-600 text-white' : 'bg-[#F8FAFC] text-[#64748B]'
+                    practiceMode === mode.id ? 'bg-accent-600 text-white' : 'bg-[#F7F6F2] text-[#6B6B6B]'
                   }`}>
                     <mode.icon size={16} />
                   </div>
@@ -204,10 +271,10 @@ export default function InterviewSetupPage() {
                     {mode.badge}
                   </span>
                 </div>
-                <h4 className="text-sm font-bold text-[#172033]">
+                <h4 className="text-sm font-bold text-[#1D1D1D]">
                   {mode.title}
                 </h4>
-                <p className="text-xs text-[#64748B] mt-1 leading-relaxed">
+                <p className="text-xs text-[#6B6B6B] mt-1 leading-relaxed">
                   {mode.desc}
                 </p>
               </div>
@@ -223,11 +290,11 @@ export default function InterviewSetupPage() {
       </Card>
 
       {/* 2. Target Job Role & Format */}
-      <Card padding="md" className="bg-white border-[#E2E8F0] shadow-xs space-y-4">
-        <CardTitle className="text-sm font-bold text-[#172033]">{t('interviewSetup.roleLabel', 'Target Job Role & Format')}</CardTitle>
+      <Card padding="md" className="bg-white border-[#E5E5E5] shadow-xs space-y-4">
+        <CardTitle className="text-sm font-bold text-[#1D1D1D]">{t('interviewSetup.roleLabel', 'Target Job Role & Format')}</CardTitle>
 
         <div>
-          <label className="text-xs font-semibold text-[#172033] block mb-2">
+          <label className="text-xs font-semibold text-[#1D1D1D] block mb-2">
             {t('interviewSetup.roleLabel', 'Target Position')}
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -239,7 +306,7 @@ export default function InterviewSetupPage() {
                 className={`p-2.5 rounded-xl border text-xs font-semibold text-left transition-all ${
                   selectedRole === role
                     ? 'border-accent-600 bg-accent-600/5 text-accent-600 ring-1 ring-accent-600'
-                    : 'border-[#E2E8F0] bg-white text-[#64748B] hover:bg-[#F8FAFC]'
+                    : 'border-[#E5E5E5] bg-white text-[#6B6B6B] hover:bg-[#F7F6F2]'
                 }`}
               >
                 {role}
@@ -252,16 +319,16 @@ export default function InterviewSetupPage() {
               <Input
                 placeholder="Enter custom role title (e.g. AI Prompt Engineer, Site Reliability Engineer)"
                 value={customRole}
-                onChange={(e) => setCustomRole(e.target.value)}
-                className="text-xs bg-white border-[#E2E8F0] text-[#172033]"
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCustomRole(e.target.value)}
+                className="text-xs bg-white border-[#E5E5E5] text-[#1D1D1D]"
               />
             </div>
           )}
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4 pt-2 border-t border-[#E2E8F0]">
+        <div className="grid sm:grid-cols-2 gap-4 pt-2 border-t border-[#E5E5E5]">
           <div>
-            <label className="text-xs font-semibold text-[#172033] block mb-2">
+            <label className="text-xs font-semibold text-[#1D1D1D] block mb-2">
               {t('interviewSetup.roundLabel', 'Interview Format')}
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -278,7 +345,7 @@ export default function InterviewSetupPage() {
                   className={`p-2 rounded-xl border text-xs font-medium transition-all ${
                     selectedType === tItem.id
                       ? 'border-accent-600 bg-accent-600/5 text-accent-600 font-semibold'
-                      : 'border-[#E2E8F0] bg-white text-[#64748B] hover:bg-[#F8FAFC]'
+                      : 'border-[#E5E5E5] bg-white text-[#6B6B6B] hover:bg-[#F7F6F2]'
                   }`}
                 >
                   {tItem.label}
@@ -288,7 +355,7 @@ export default function InterviewSetupPage() {
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-[#172033] block mb-2">
+            <label className="text-xs font-semibold text-[#1D1D1D] block mb-2">
               {language === 'ta' ? 'கடினத்தன்மை நிலை' : language === 'hi' ? 'कठिनाई स्तर' : 'Target Difficulty'}
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -304,11 +371,11 @@ export default function InterviewSetupPage() {
                   className={`p-2 rounded-xl border text-center transition-all ${
                     selectedDifficulty === d.id
                       ? 'border-accent-600 bg-accent-600/5 text-accent-600 ring-1 ring-accent-600'
-                      : 'border-[#E2E8F0] bg-white text-[#64748B] hover:bg-[#F8FAFC]'
+                      : 'border-[#E5E5E5] bg-white text-[#6B6B6B] hover:bg-[#F7F6F2]'
                   }`}
                 >
                   <span className="text-xs font-bold block">{d.label}</span>
-                  <span className="text-[10px] text-[#64748B] block mt-0.5">{d.desc}</span>
+                  <span className="text-[10px] text-[#6B6B6B] block mt-0.5">{d.desc}</span>
                 </button>
               ))}
             </div>
@@ -317,12 +384,12 @@ export default function InterviewSetupPage() {
       </Card>
 
       {/* 3. Skill & Technology Tags */}
-      <Card padding="md" className="bg-white border-[#E2E8F0] shadow-xs space-y-3">
+      <Card padding="md" className="bg-white border-[#E5E5E5] shadow-xs space-y-3">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-sm font-bold text-[#172033]">
+          <CardTitle className="text-sm font-bold text-[#1D1D1D]">
             {language === 'ta' ? 'தேர்ந்தெடுக்கப்பட்ட திறன்கள்' : language === 'hi' ? 'चयनित कौशल' : 'Focus Technologies & Skills'} ({selectedTechs.length})
           </CardTitle>
-          <span className="text-xs text-[#64748B]">{language === 'ta' ? 'மாற்ற தட்டவும்' : language === 'hi' ? 'टॉगल करने के लिए टैप करें' : 'Click tags to toggle'}</span>
+          <span className="text-xs text-[#6B6B6B]">{language === 'ta' ? 'மாற்ற தட்டவும்' : language === 'hi' ? 'टॉगल करने के लिए टैप करें' : 'Click tags to toggle'}</span>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
@@ -336,7 +403,7 @@ export default function InterviewSetupPage() {
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
                   isSelected
                     ? 'bg-accent-600 text-white shadow-xs'
-                    : 'bg-[#F8FAFC] border border-[#E2E8F0] text-[#64748B] hover:bg-[#E2E8F0] hover:text-[#172033]'
+                    : 'bg-[#F7F6F2] border border-[#E5E5E5] text-[#6B6B6B] hover:bg-[#E5E5E5] hover:text-[#1D1D1D]'
                 }`}
               >
                 <span>{tech}</span>
@@ -351,96 +418,75 @@ export default function InterviewSetupPage() {
           <Input
             placeholder={language === 'ta' ? 'புதிய தொழில்நுட்பத்தைச் சேர்க்கவும் (எ.கா. Next.js, Redux)' : language === 'hi' ? 'कस्टम तकनीक जोड़ें (उदा. Next.js, Redux)' : 'Add specific framework or library (e.g. Next.js, Redux, AWS S3)'}
             value={customTech}
-            onChange={(e) => setCustomTech(e.target.value)}
-            className="text-xs bg-white border-[#E2E8F0] text-[#172033]"
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCustomTech(e.target.value)}
+            className="text-xs bg-white border-[#E5E5E5] text-[#1D1D1D]"
           />
-          <Button type="submit" size="sm" variant="outline" leftIcon={<Plus size={14} />} className="text-xs bg-white border-[#E2E8F0] text-[#172033] hover:bg-[#F8FAFC]">
+          <Button type="submit" size="sm" variant="outline" leftIcon={<Plus size={14} />} className="text-xs bg-white border-[#E5E5E5] text-[#1D1D1D] hover:bg-[#F7F6F2]">
             {language === 'ta' ? 'சேர்' : language === 'hi' ? 'जोड़ें' : 'Add Tag'}
           </Button>
         </form>
       </Card>
 
-      {/* 4. Length & AI Persona */}
-      <div className="grid sm:grid-cols-2 gap-4">
+      {/* 4. Session Length & Interviewer Selection */}
+      <div className="space-y-4">
         {/* Session Length & Pace */}
-        <Card padding="md" className="bg-white border-[#E2E8F0] shadow-xs space-y-3">
-          <CardTitle className="text-sm font-bold text-[#172033]">{t('interviewSetup.durationLabel', 'Session Pacing & Questions')}</CardTitle>
+        <Card padding="md" className="bg-white border-[#E5E5E5] shadow-xs space-y-3">
+          <CardTitle className="text-sm font-bold text-[#1D1D1D]">{t('interviewSetup.durationLabel', 'Session Pacing & Questions')}</CardTitle>
 
-          <div>
-            <div className="flex justify-between text-xs mb-1">
-              <span className="font-semibold text-[#172033]">{t('interviewSetup.questionCount', 'Number of Questions')}:</span>
-              <span className="font-bold text-accent-600">{questionCount}</span>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span className="font-semibold text-[#1D1D1D]">{t('interviewSetup.questionCount', 'Number of Questions')}:</span>
+                <span className="font-bold text-accent-600">{questionCount}</span>
+              </div>
+              <input
+                type="range"
+                min="3"
+                max="10"
+                step="1"
+                value={questionCount}
+                onChange={(e) => setQuestionCount(Number(e.target.value))}
+                className="w-full accent-accent-600"
+              />
             </div>
-            <input
-              type="range"
-              min="3"
-              max="10"
-              step="1"
-              value={questionCount}
-              onChange={(e) => setQuestionCount(Number(e.target.value))}
-              className="w-full accent-accent-600"
-            />
-          </div>
 
-          <div>
-            <div className="flex justify-between text-xs mb-1">
-              <span className="font-semibold text-[#172033]">{t('interviewSetup.durationLabel', 'Target Time Budget')}:</span>
-              <span className="font-bold text-accent-600">{durationMinutes} {t('interviewSetup.mins', 'Minutes')}</span>
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span className="font-semibold text-[#1D1D1D]">{t('interviewSetup.durationLabel', 'Target Time Budget')}:</span>
+                <span className="font-bold text-accent-600">{durationMinutes} {t('interviewSetup.mins', 'Minutes')}</span>
+              </div>
+              <input
+                type="range"
+                min="10"
+                max="45"
+                step="5"
+                value={durationMinutes}
+                onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                className="w-full accent-accent-600"
+              />
+              <p className="text-[11px] text-[#6B6B6B] mt-1">
+                ~{Math.round((durationMinutes * 60) / questionCount)} seconds per question.
+              </p>
             </div>
-            <input
-              type="range"
-              min="10"
-              max="45"
-              step="5"
-              value={durationMinutes}
-              onChange={(e) => setDurationMinutes(Number(e.target.value))}
-              className="w-full accent-accent-600"
-            />
-            <p className="text-[11px] text-[#64748B] mt-1">
-              ~{Math.round((durationMinutes * 60) / questionCount)} seconds per question.
-            </p>
           </div>
         </Card>
 
-        {/* AI Interviewer Persona */}
-        <Card padding="md" className="bg-white border-[#E2E8F0] shadow-xs space-y-3">
-          <CardTitle className="text-sm font-bold text-[#172033]">{t('interviewSetup.personaLabel', 'Interviewer Demeanor')}</CardTitle>
-
-          <div className="space-y-2">
-            {INTERVIEWER_PERSONAS.map((persona) => {
-              const isSelected = selectedPersona === persona.id;
-              return (
-                <div
-                  key={persona.id}
-                  onClick={() => setSelectedPersona(persona.id)}
-                  className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                    isSelected
-                      ? 'border-accent-600 bg-accent-600/5 ring-1 ring-accent-600'
-                      : 'border-[#E2E8F0] hover:border-[#CBD5E1] bg-white'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-accent-600/10 text-accent-600 flex items-center justify-center font-bold text-xs border border-accent-600/20">
-                      {persona.name.charAt(0)}
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-[#172033]">{persona.name}</h4>
-                      <p className="text-[10px] text-[#64748B]">{persona.role} • {persona.style}</p>
-                    </div>
-                  </div>
-                  {isSelected && <Check size={16} className="text-accent-600" />}
-                </div>
-              );
-            })}
-          </div>
+        {/* Corporate Interviewer Profile Selection */}
+        <Card padding="md" className="bg-white border-[#E5E5E5] shadow-xs">
+          <InterviewerSelector
+            selectedId={selectedPersona}
+            onSelect={(p) => setSelectedPersona(p.id)}
+            title={t('interviewSetup.personaLabel', 'Select Corporate Interviewer')}
+            subtitle="Choose a male or female interviewer profile for your practice session."
+          />
         </Card>
       </div>
 
       {/* Launch Actions */}
-      <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="p-4 rounded-2xl bg-white border border-[#E5E5E5] shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
         <div>
-          <h4 className="font-bold text-sm text-[#172033]">{language === 'ta' ? 'அமர்வு தயார்' : language === 'hi' ? 'सत्र तैयार है' : 'Configuration Ready'}</h4>
-          <p className="text-xs text-[#64748B] mt-0.5">
+          <h4 className="font-bold text-sm text-[#1D1D1D]">{language === 'ta' ? 'அமர்வு தயார்' : language === 'hi' ? 'सत्र तैयार है' : 'Configuration Ready'}</h4>
+          <p className="text-xs text-[#6B6B6B] mt-0.5">
             {selectedRole} • {selectedDifficulty.toUpperCase()} • {questionCount} questions • Mode: {practiceMode.toUpperCase()}
           </p>
         </div>
@@ -448,11 +494,13 @@ export default function InterviewSetupPage() {
         <div className="flex items-center gap-3 w-full sm:w-auto">
           <Button
             size="md"
+            disabled={isStarting}
             className="w-full sm:w-auto bg-accent-600 hover:bg-accent-700 text-white text-xs font-semibold px-6 shadow-xs"
-            rightIcon={<ChevronRight size={16} />}
+            leftIcon={isStarting ? <Loader2 size={16} className="animate-spin" /> : undefined}
+            rightIcon={!isStarting ? <ChevronRight size={16} /> : undefined}
             onClick={() => handleStartInterview()}
           >
-            {t('interviewSetup.startSessionButton', 'Launch Interview Session')}
+            {isStarting ? 'Initializing Session...' : t('interviewSetup.startSessionButton', 'Launch Interview Session')}
           </Button>
         </div>
       </div>

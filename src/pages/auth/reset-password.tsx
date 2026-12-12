@@ -30,17 +30,21 @@ export default function ResetPasswordPage() {
   });
 
   const onSubmit = async (data: z.infer<typeof schema>) => {
+    if (!token || !token.trim()) {
+      toast.error('Password reset token is missing. Please request a new reset link.');
+      return;
+    }
     try {
-      await resetPassword(token, data.password);
+      await resetPassword(token.trim(), data.password);
       setDone(true);
-      toast.success('Password reset successfully');
+      toast.success('Password reset successfully! Please sign in with your new password.');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Reset failed');
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] px-4 font-sans text-[#172033] relative">
+    <div className="min-h-screen flex items-center justify-center bg-[#F7F6F2] px-4 font-sans text-[#1D1D1D] relative">
       <div className="absolute top-4 right-4 sm:top-6 sm:right-8">
         <LanguageSelector variant="header" />
       </div>
@@ -51,17 +55,17 @@ export default function ResetPasswordPage() {
         </div>
 
         {done ? (
-          <div className="bg-white rounded-2xl shadow-xs border border-[#E2E8F0] p-8 text-center space-y-3">
-            <div className="w-16 h-16 rounded-full bg-success-600/10 flex items-center justify-center mx-auto mb-2 border border-success-600/20">
-              <CheckCircle2 size={32} className="text-success-600" />
+          <div className="bg-white rounded-2xl shadow-[0_1px_2px_rgba(29,29,29,0.04)] border border-[#E5E5E5] p-8 text-center space-y-3">
+            <div className="w-16 h-16 rounded-full bg-[#EEF5F0] flex items-center justify-center mx-auto mb-2 border border-[#477A55]/20">
+              <CheckCircle2 size={32} className="text-[#477A55]" />
             </div>
-            <h2 className="text-xl font-bold text-[#172033]">{t('auth.resetTitle', 'Password Reset Complete')}</h2>
-            <p className="text-xs text-[#64748B] leading-relaxed">
+            <h2 className="font-serif text-xl font-medium text-[#1D1D1D]">{t('auth.resetTitle', 'Password Reset Complete')}</h2>
+            <p className="text-xs text-[#6B6B6B] leading-relaxed">
               {t('auth.resetSubtitle', 'Your password has been successfully updated. You can now sign in with your new credentials.')}
             </p>
             <div className="pt-3">
               <Link to="/login">
-                <Button size="sm" className="bg-accent-600 hover:bg-accent-700 text-white text-xs">
+                <Button size="sm">
                   {t('auth.signInHere', 'Sign In to AptiCore')}
                 </Button>
               </Link>
@@ -70,27 +74,26 @@ export default function ResetPasswordPage() {
         ) : (
           <>
             <div className="text-center mb-6">
-              <div className="w-14 h-14 rounded-full bg-accent-600/10 flex items-center justify-center mx-auto mb-3 border border-accent-600/20">
-                <Lock size={24} className="text-accent-600" />
+              <div className="w-14 h-14 rounded-full bg-[#F1F0EC] flex items-center justify-center mx-auto mb-3 border border-[#E5E5E5]">
+                <Lock size={22} className="text-[#1D1D1D]" />
               </div>
-              <h1 className="text-2xl font-bold text-[#172033]">{t('auth.resetTitle', 'Set new password')}</h1>
-              <p className="mt-1 text-xs text-[#64748B]">{t('auth.resetSubtitle', 'Choose a strong password with letters and numbers.')}</p>
+              <h1 className="font-serif text-2xl font-medium text-[#1D1D1D]">{t('auth.resetTitle', 'Set new password')}</h1>
+              <p className="mt-1 text-xs text-[#6B6B6B]">{t('auth.resetSubtitle', 'Choose a strong password with letters and numbers.')}</p>
             </div>
 
-            <form onSubmit={handleSubmit(onSubmit)} className="bg-white rounded-2xl shadow-xs border border-[#E2E8F0] p-7 space-y-4">
+            <form onSubmit={handleSubmit(onSubmit)} className="bg-white rounded-2xl shadow-[0_1px_2px_rgba(29,29,29,0.04)] border border-[#E5E5E5] p-7 space-y-4">
               <div className="relative">
                 <Input
                   label={t('auth.newPasswordLabel', 'New Password')}
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Min. 8 characters"
                   error={errors.password?.message}
-                  className="text-xs bg-white border-[#E2E8F0] text-[#172033]"
                   {...register('password')}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-8 text-[#64748B] hover:text-[#172033]"
+                  className="absolute right-3 top-8 text-[#6B6B6B] hover:text-[#1D1D1D]"
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -101,13 +104,12 @@ export default function ResetPasswordPage() {
                 type="password"
                 placeholder={t('auth.confirmPasswordPlaceholder', 'Re-enter password')}
                 error={errors.confirmPassword?.message}
-                className="text-xs bg-white border-[#E2E8F0] text-[#172033]"
                 {...register('confirmPassword')}
               />
 
               <Button
                 type="submit"
-                className="w-full bg-accent-600 hover:bg-accent-700 text-white text-xs font-semibold py-2.5 shadow-xs"
+                className="w-full py-2.5"
                 isLoading={isSubmitting}
               >
                 {t('auth.updatePasswordButton', 'Update Password & Sign In')}

@@ -43,29 +43,29 @@ export function PrepChecklist({ compact = false }: PrepChecklistProps) {
   const getCategoryIcon = (category: string) => {
     switch (category) {
       case 'devices':
-        return <Video size={14} className="text-[#8A806F]" />;
+        return <Video size={14} className="text-[#929292]" />;
       case 'environment':
         return <Wifi size={14} className="text-success-500" />;
       case 'materials':
-        return <FileText size={14} className="text-[#202020] dark:text-surface-300" />;
+        return <FileText size={14} className="text-[#1D1D1D]" />;
       case 'mindset':
-        return <Sparkles size={14} className="text-[#8A806F]" />;
+        return <Sparkles size={14} className="text-[#929292]" />;
       default:
         return <ShieldCheck size={14} className="text-surface-400" />;
     }
   };
 
   return (
-    <div className="bg-white dark:bg-navy-900 border border-surface-200 dark:border-navy-700 rounded-xl overflow-hidden shadow-sm">
+    <div className="bg-white border border-surface-200 rounded-xl overflow-hidden shadow-sm">
       {/* Header */}
-      <div className="p-4 border-b border-surface-200 dark:border-navy-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="p-4 border-b border-surface-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <ShieldCheck size={18} className="text-emerald-600 dark:text-emerald-400" />
-            <h4 className="font-semibold text-sm sm:text-base text-navy-800 dark:text-white">
+            <ShieldCheck size={18} className="text-[#477A55]" />
+            <h4 className="font-semibold text-sm sm:text-base text-navy-800">
               Interview Readiness Checklist
             </h4>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-medium">
+            <span className="text-xs px-2 py-0.5 rounded-full bg-[#EEF5F0] text-[#477A55] font-medium">
               {completedCount} / {totalCount} ready
             </span>
           </div>
@@ -78,7 +78,7 @@ export function PrepChecklist({ compact = false }: PrepChecklistProps) {
 
         <button
           onClick={handleReset}
-          className="text-xs text-surface-400 hover:text-navy-800 dark:hover:text-surface-200 flex items-center gap-1 self-start sm:self-auto"
+          className="text-xs text-surface-400 hover:text-navy-800 flex items-center gap-1 self-start sm:self-auto"
           title="Reset checklist"
         >
           <RotateCcw size={13} />
@@ -87,16 +87,16 @@ export function PrepChecklist({ compact = false }: PrepChecklistProps) {
       </div>
 
       {/* Progress Bar */}
-      <div className="w-full bg-surface-100 dark:bg-navy-800 h-1.5">
+      <div className="w-full bg-surface-100 h-1.5">
         <div
-          className="bg-emerald-500 h-1.5 transition-all duration-300"
+          className="bg-[#477A55] h-1.5 transition-all duration-300"
           style={{ width: `${progressPercent}%` }}
         />
       </div>
 
       {/* Category Filter Pills (if not compact) */}
       {!compact && (
-        <div className="px-4 py-2 border-b border-surface-100 dark:border-navy-800/80 flex items-center gap-1 overflow-x-auto text-xs">
+        <div className="px-4 py-2 border-b border-surface-100 flex items-center gap-1 overflow-x-auto text-xs">
           {[
             { id: 'all', label: 'All Items' },
             { id: 'devices', label: 'Devices' },
@@ -109,8 +109,8 @@ export function PrepChecklist({ compact = false }: PrepChecklistProps) {
               onClick={() => setActiveCategory(cat.id as any)}
               className={`px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
                 activeCategory === cat.id
-                  ? 'bg-accent-50 dark:bg-accent-900/30 text-accent-700 dark:text-accent-400 font-semibold'
-                  : 'text-surface-500 hover:text-navy-800 dark:hover:text-white'
+                  ? 'bg-accent-50 text-accent-700 font-semibold'
+                  : 'text-surface-500 hover:text-navy-800'
               }`}
             >
               {cat.label}
@@ -120,15 +120,15 @@ export function PrepChecklist({ compact = false }: PrepChecklistProps) {
       )}
 
       {/* Checklist items list */}
-      <div className="divide-y divide-surface-100 dark:divide-navy-800/60 max-h-72 overflow-y-auto">
+      <div className="divide-y divide-surface-100 max-h-72 overflow-y-auto">
         {filteredItems.map((item) => (
           <div
             key={item.id}
             onClick={() => handleToggle(item.id)}
             className={`p-3 sm:px-4 flex items-start gap-3 cursor-pointer transition-colors ${
               item.checked
-                ? 'bg-surface-50/50 dark:bg-navy-800/20'
-                : 'hover:bg-surface-50 dark:hover:bg-navy-900'
+                ? 'bg-surface-50/50'
+                : 'hover:bg-surface-50'
             }`}
           >
             <button
@@ -137,9 +137,9 @@ export function PrepChecklist({ compact = false }: PrepChecklistProps) {
               aria-label={`Toggle ${item.title}`}
             >
               {item.checked ? (
-                <CheckCircle2 size={18} className="text-emerald-500 fill-emerald-100 dark:fill-emerald-950" />
+                <CheckCircle2 size={18} className="text-emerald-500 fill-emerald-100" />
               ) : (
-                <Circle size={18} className="text-surface-300 dark:text-navy-600" />
+                <Circle size={18} className="text-surface-300" />
               )}
             </button>
 
@@ -149,8 +149,8 @@ export function PrepChecklist({ compact = false }: PrepChecklistProps) {
                 <p
                   className={`text-xs sm:text-sm font-medium ${
                     item.checked
-                      ? 'text-surface-500 line-through dark:text-surface-400'
-                      : 'text-navy-800 dark:text-white'
+                      ? 'text-surface-500 line-through'
+                      : 'text-navy-800'
                   }`}
                 >
                   {item.title}

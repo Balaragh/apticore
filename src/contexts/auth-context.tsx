@@ -1,19 +1,61 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
 import type { User, AuthState } from '@/types';
-import { DEMO_USER, simulateDelay } from '@/lib/mock-data';
-
-const IS_DEMO = import.meta.env.VITE_DEMO_MODE === 'true';
+import { getApiUrl } from '@/lib/config';
 
 interface AuthContextType extends AuthState {
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string) => Promise<{ verificationEmailSent?: boolean }>;
   logout: () => Promise<void>;
   forgotPassword: (email: string) => Promise<void>;
   resetPassword: (token: string, password: string) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   updateProfile: (data: Partial<User>) => Promise<void>;
+  verifyEmail: (token: string) => Promise<void>;
+  resendVerification: (email?: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
+
+const AUTH_SERVER_UNREACHABLE_MSG =
+  'Unable to connect to authentication server. Please check your network or server status.';
+
+export async function authFetchJson(endpoint: string, options: RequestInit = {}, fallbackError = 'Request failed'): Promise<any> {
+  let response: Response;
+  try {
+    response = await fetch(getApiUrl(endpoint), {
+      credentials: 'include',
+      ...options,
+    });
+  } catch {
+    throw new Error(AUTH_SERVER_UNREACHABLE_MSG);
+  }
+
+  const contentType = response.headers.get('content-type') || '';
+  const isJson = contentType.includes('application/json');
+  const data = isJson ? await response.json().catch(() => null) : null;
+
+  if (!response.ok) {
+    const serverMessage =
+      data && typeof data === 'object'
+        ? (data.error?.message || (typeof data.error === 'string' ? data.error : null) || data.message)
+        : null;
+    if (serverMessage) {
+      throw new Error(serverMessage);
+    }
+    if (response.status >= 502 && response.status <= 504) {
+      throw new Error(AUTH_SERVER_UNREACHABLE_MSG);
+    }
+    throw new Error(fallbackError);
+  }
+
+  if (!data || typeof data !== 'object') {
+    throw new Error(
+      'Received an invalid non-JSON response from authentication server. Verify VITE_API_BASE_URL points to your backend API.'
+    );
+  }
+
+  return data;
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({
@@ -24,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Check session on mount
   useEffect(() => {
+    sessionStorage.removeItem('apticore_demo_session');
     checkSession();
 
     const handleUnauthorized = () => {
@@ -35,119 +78,61 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const checkSession = async () => {
     try {
-      // 1. Try real backend session check
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/auth/me`, {
+      const response = await fetch(getApiUrl('/auth/me'), {
         credentials: 'include',
       });
       if (response.ok) {
-        const resData = await response.json();
-        const user = resData.data || resData;
-        setState({ user, isLoading: false, isAuthenticated: true });
-        return;
-      }
-      
-      // 2. Fallback to demo mode if backend unauthenticated but demo session stored
-      if (IS_DEMO) {
-        const demoLoggedIn = sessionStorage.getItem('apticore_demo_session');
-        if (demoLoggedIn) {
-          setState({ user: DEMO_USER, isLoading: false, isAuthenticated: true });
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const resData = await response.json();
+          const user = resData.data || resData;
+          setState({ user, isLoading: false, isAuthenticated: true });
           return;
         }
       }
+      sessionStorage.removeItem('apticore_session_active');
       setState({ user: null, isLoading: false, isAuthenticated: false });
     } catch {
-      // Backend not running / network offline: fallback to demo mode
-      if (IS_DEMO) {
-        const demoLoggedIn = sessionStorage.getItem('apticore_demo_session');
-        if (demoLoggedIn) {
-          setState({ user: DEMO_USER, isLoading: false, isAuthenticated: true });
-          return;
-        }
-      }
+      sessionStorage.removeItem('apticore_session_active');
       setState({ user: null, isLoading: false, isAuthenticated: false });
     }
   };
 
   const login = useCallback(async (email: string, _password: string) => {
-    try {
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/auth/login`, {
+    const resData = await authFetchJson(
+      '/auth/login',
+      {
         method: 'POST',
-        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password: _password }),
-      });
-
-      if (response.ok) {
-        const resData = await response.json();
-        const user = resData.data || resData;
-        sessionStorage.setItem('apticore_session_active', 'true');
-        setState({ user, isLoading: false, isAuthenticated: true });
-        return;
-      }
-
-      const data = await response.json().catch(() => ({}));
-      const errorMsg = data.error?.message || data.message || 'Login failed';
-
-      // If backend explicitly rejected credentials, don't fall back to fake success
-      if (response.status === 401 || response.status === 400 || response.status === 403) {
-        throw new Error(errorMsg);
-      }
-    } catch (err: any) {
-      if (err.message && !err.message.includes('fetch')) {
-        throw err;
-      }
-      // If network unreachable and in demo mode, allow demo login
-      if (IS_DEMO) {
-        await simulateDelay(600);
-        sessionStorage.setItem('apticore_demo_session', 'true');
-        setState({ user: DEMO_USER, isLoading: false, isAuthenticated: true });
-        return;
-      }
-      throw err;
-    }
+      },
+      'Invalid email or password'
+    );
+    const user = resData.data || resData;
+    sessionStorage.setItem('apticore_session_active', 'true');
+    setState({ user, isLoading: false, isAuthenticated: true });
   }, []);
 
   const register = useCallback(async (name: string, email: string, _password: string) => {
-    try {
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/auth/register`, {
+    const resData = await authFetchJson(
+      '/auth/register',
+      {
         method: 'POST',
-        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email, password: _password }),
-      });
-
-      if (response.ok) {
-        const resData = await response.json();
-        const user = resData.data || resData;
-        sessionStorage.setItem('apticore_session_active', 'true');
-        setState({ user, isLoading: false, isAuthenticated: true });
-        return;
-      }
-
-      const data = await response.json().catch(() => ({}));
-      const errorMsg = data.error?.message || data.message || 'Registration failed';
-      throw new Error(errorMsg);
-    } catch (err: any) {
-      if (err.message && !err.message.includes('fetch')) {
-        throw err;
-      }
-      if (IS_DEMO) {
-        await simulateDelay(600);
-        sessionStorage.setItem('apticore_demo_session', 'true');
-        setState({
-          user: { ...DEMO_USER, name, email },
-          isLoading: false,
-          isAuthenticated: true,
-        });
-        return;
-      }
-      throw err;
-    }
+      },
+      'Registration failed'
+    );
+    const payload = resData.data || resData;
+    const { verificationEmailSent, ...user } = payload;
+    sessionStorage.setItem('apticore_session_active', 'true');
+    setState({ user, isLoading: false, isAuthenticated: true });
+    return { verificationEmailSent };
   }, []);
 
   const logout = useCallback(async () => {
     try {
-      await fetch(`${import.meta.env.VITE_API_BASE_URL}/auth/logout`, {
+      await fetch(getApiUrl('/auth/logout'), {
         method: 'POST',
         credentials: 'include',
       });
@@ -160,74 +145,104 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const forgotPassword = useCallback(async (_email: string) => {
-    try {
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/auth/forgot-password`, {
+    await authFetchJson(
+      '/auth/forgot-password',
+      {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: _email }),
-      });
-
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data.error?.message || data.message || 'Failed to send reset email');
-      }
-    } catch (err: any) {
-      if (IS_DEMO && err.message?.includes('fetch')) {
-        await simulateDelay(600);
-        return;
-      }
-      throw err;
-    }
+      },
+      'Failed to send reset email'
+    );
   }, []);
 
   const resetPassword = useCallback(async (_token: string, _password: string) => {
-    try {
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/auth/reset-password`, {
+    await authFetchJson(
+      '/auth/reset-password',
+      {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: _token, password: _password }),
-      });
+      },
+      'Password reset failed'
+    );
+  }, []);
 
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data.error?.message || data.message || 'Password reset failed');
-      }
-    } catch (err: any) {
-      if (IS_DEMO && err.message?.includes('fetch')) {
-        await simulateDelay(600);
-        return;
-      }
-      throw err;
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+    await authFetchJson(
+      '/auth/change-password',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      },
+      'Failed to change password'
+    );
+  }, []);
+
+  const verifyEmail = useCallback(async (token: string) => {
+    const data = await authFetchJson(
+      '/auth/verify-email',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      },
+      'Email verification failed'
+    );
+
+    if (data.data?.user) {
+      setState((prev) => ({
+        ...prev,
+        user: data.data.user,
+        isAuthenticated: true,
+      }));
+    } else {
+      await checkSession();
     }
+  }, []);
+
+  const resendVerification = useCallback(async (email?: string) => {
+    await authFetchJson(
+      '/auth/resend-verification',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      },
+      'Failed to resend verification email'
+    );
   }, []);
 
   const updateProfile = useCallback(async (data: Partial<User>) => {
-    try {
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/auth/profile`, {
+    const resData = await authFetchJson(
+      '/auth/profile',
+      {
         method: 'PATCH',
-        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
-      });
-
-      if (response.ok) {
-        const resData = await response.json();
-        const user = resData.data || resData;
-        setState((prev) => ({ ...prev, user }));
-        return;
-      }
-    } catch {
-      // Fallback
-    }
-
-    setState((prev) => ({
-      ...prev,
-      user: prev.user ? { ...prev.user, ...data } : null,
-    }));
+      },
+      'Failed to update profile'
+    );
+    const user = resData.data || resData;
+    setState((prev) => ({ ...prev, user }));
   }, []);
 
   return (
-    <AuthContext.Provider value={{ ...state, login, register, logout, forgotPassword, resetPassword, updateProfile }}>
+    <AuthContext.Provider
+      value={{
+        ...state,
+        login,
+        register,
+        logout,
+        forgotPassword,
+        resetPassword,
+        changePassword,
+        updateProfile,
+        verifyEmail,
+        resendVerification,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

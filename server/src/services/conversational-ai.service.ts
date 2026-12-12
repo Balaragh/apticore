@@ -8,6 +8,9 @@ export interface ConversationalTurnInput {
   difficulty?: string;
   targetRole?: string;
   experienceLevel?: string;
+  interviewerName?: string;
+  interviewerRole?: string;
+  interviewerStyle?: string;
   resumeDetails?: {
     skills?: string[];
     projects?: Array<{ title: string; techStack?: string[]; description?: string }>;
@@ -105,6 +108,9 @@ export class ConversationalAIService {
       difficulty,
       targetRole,
       experienceLevel,
+      interviewerName = 'Sarah Chen',
+      interviewerRole = 'Staff Technical Interviewer',
+      interviewerStyle = 'Rigorous & Professional',
       resumeDetails,
       conversationHistory = [],
       language = 'en',
@@ -121,7 +127,7 @@ export class ConversationalAIService {
         ? 'Generate interviewerSpokenReply in natural, professional spoken Hindi (हिन्दी) keeping technical keywords in English.'
         : 'Generate interviewerSpokenReply in professional, engaging spoken English.';
 
-    const systemPrompt = `You are a staff technical interviewer conducting a live face-to-face video interview for the position of ${targetRole} (${experienceLevel}).
+    const systemPrompt = `You are ${interviewerName}, a ${interviewerRole} (${interviewerStyle}) conducting a live face-to-face corporate video interview for the position of ${targetRole} (${experienceLevel}).
 The candidate is answering your question. You need to:
 1. Actively listen to their spoken answer and assess technical accuracy, depth, architectural understanding, and communication structure.
 2. Formulate a natural verbal response (interviewerSpokenReply) that acknowledges their specific points, offers brief feedback or clarification, and transitions smoothly into a relevant follow-up question.
@@ -205,10 +211,12 @@ Output MUST be a pure JSON object with the following schema:
       candidateAnswer.toLowerCase().includes(term)
     );
 
-    let score = 65;
-    if (wordCount > 30) score += 10;
-    if (wordCount > 70) score += 10;
-    if (matchedTerms.length >= 3) score += 10;
+    let score = 25;
+    if (matchedTerms.length > 0) score += 20;
+    if (matchedTerms.length >= 3) score += 15;
+    if (wordCount >= 20) score += 15;
+    if (wordCount >= 50) score += 15;
+    if (wordCount >= 80) score += 10;
     score = Math.min(score, 95);
 
     const isSatisfactory = score >= 70;
