@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12.0 <25.0.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
@@ -20,10 +23,12 @@
     "vite": "^8.3.0"
   },
   "dependencies": {
+    "@daily-co/daily-js": "^0.95.0",
     "@hookform/resolvers": "^5.9.1",
     "@tanstack/react-query": "^5.104.1",
     "framer-motion": "^14.1.0",
     "i18next": "^26.4.7",
+    "livekit-client": "^2.26.3",
     "lucide-react": "^1.55.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

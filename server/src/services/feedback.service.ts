@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import { InterviewFeedback } from '../models/InterviewFeedback';
 import { InterviewSession } from '../models/InterviewSession';
 import { PracticeProgress } from '../models/PracticeProgress';
@@ -24,15 +25,20 @@ export class FeedbackService {
       confidentialNotes?: string;
     }
   ) {
+    if (!Types.ObjectId.isValid(sessionId)) {
+      throw new Error('INVALID_ID');
+    }
+
     const session = await InterviewSession.findById(sessionId);
     if (!session) {
       throw new Error('INTERVIEW_NOT_FOUND');
     }
 
-    // Role verification
+    // Strict ownership verification: only the assigned interviewer or admin can submit
     const isAssignedInterviewer =
       session.interviewerId?.toString() === evaluator.id ||
-      evaluator.role === 'interviewer' ||
+      (Boolean(session.interviewerEmail) &&
+        session.interviewerEmail.toLowerCase() === evaluator.email.toLowerCase()) ||
       evaluator.role === 'admin';
 
     if (!isAssignedInterviewer) {
@@ -96,15 +102,28 @@ export class FeedbackService {
    * Retrieves feedback for a session, redacting confidentialNotes if requester is the candidate.
    */
   static async getFeedbackBySessionId(sessionId: string, requester: AuthenticatedUser) {
-    const feedback = await InterviewFeedback.findOne({ interviewSessionId: sessionId });
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(sessionId);
+    const feedback = isObjectId
+      ? await InterviewFeedback.findOne({
+          $or: [{ interviewSessionId: sessionId }, { _id: sessionId }, { roomCode: sessionId }],
+        })
+      : await InterviewFeedback.findOne({ roomCode: sessionId });
     if (!feedback) {
       return null;
+    }
+
+    const isCandidate = requester.id === feedback.candidateId.toString();
+    const isInterviewer = requester.id === feedback.interviewerId?.toString();
+    const isAdmin = requester.role === 'admin';
+
+    if (!isCandidate && !isInterviewer && !isAdmin) {
+      throw new Error('ACCESS_DENIED');
     }
 
     const json = feedback.toJSON();
 
     // Candidate cannot see interviewer's confidential internal notes
-    if (requester.id === feedback.candidateId.toString() && requester.role !== 'admin') {
+    if (isCandidate && !isAdmin) {
       delete (json as any).confidentialNotes;
     }
 

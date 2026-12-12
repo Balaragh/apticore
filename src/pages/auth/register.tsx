@@ -37,16 +37,21 @@ export default function RegisterPage() {
 
   const onSubmit = async (data: RegisterFormData) => {
     try {
-      await authRegister(data.name, data.email, data.password);
-      toast.success(t('auth.registerTitle'));
-      navigate('/dashboard');
+      const result = await authRegister(data.name, data.email, data.password);
+      if (result?.verificationEmailSent === false) {
+        toast.error('Account created, but verification email failed to send. Use Resend Verification below.');
+        navigate('/verify-email?status=delivery_failed');
+      } else {
+        toast.success('Account created! Please check your email to verify your address.');
+        navigate('/verify-email?status=pending');
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Registration failed');
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] px-4 py-12 font-sans text-[#172033] relative">
+    <div className="min-h-screen flex items-center justify-center bg-[#F7F6F2] px-4 py-12 font-sans text-[#1D1D1D] relative">
       {/* Top Language Switcher */}
       <div className="absolute top-5 right-5 z-20">
         <LanguageSelector variant="header" />
@@ -57,16 +62,16 @@ export default function RegisterPage() {
           <Link to="/" className="inline-block">
             <Logo size="lg" />
           </Link>
-          <h1 className="mt-6 text-2xl font-bold text-[#172033]">{t('auth.registerTitle')}</h1>
-          <p className="mt-1 text-sm text-[#64748B]">{t('auth.registerSubtitle')}</p>
+          <h1 className="mt-6 font-serif text-2xl sm:text-3xl font-medium text-[#1D1D1D]">{t('auth.registerTitle')}</h1>
+          <p className="mt-1.5 text-sm text-[#6B6B6B]">{t('auth.registerSubtitle')}</p>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="bg-white rounded-2xl shadow-xs border border-[#E2E8F0] p-7 space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} className="bg-white rounded-2xl shadow-[0_1px_2px_rgba(29,29,29,0.04)] border border-[#E5E5E5] p-7 space-y-4">
           <Input
             label={t('auth.nameLabel')}
             placeholder={t('auth.namePlaceholder')}
             error={errors.name?.message}
-            className="text-xs bg-white border-[#E2E8F0] text-[#172033]"
+            className="text-xs bg-white border-[#E5E5E5] text-[#1D1D1D]"
             {...register('name')}
           />
 
@@ -75,7 +80,7 @@ export default function RegisterPage() {
             type="email"
             placeholder={t('auth.emailPlaceholder')}
             error={errors.email?.message}
-            className="text-xs bg-white border-[#E2E8F0] text-[#172033]"
+            className="text-xs bg-white border-[#E5E5E5] text-[#1D1D1D]"
             {...register('email')}
           />
 
@@ -85,13 +90,13 @@ export default function RegisterPage() {
               type={showPassword ? 'text' : 'password'}
               placeholder="Min. 8 chars (1 uppercase, 1 number)"
               error={errors.password?.message}
-              className="text-xs bg-white border-[#E2E8F0] text-[#172033]"
+              className="text-xs bg-white border-[#E5E5E5] text-[#1D1D1D]"
               {...register('password')}
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-8 text-[#64748B] hover:text-[#172033]"
+              className="absolute right-3 top-8 text-[#6B6B6B] hover:text-[#1D1D1D]"
             >
               {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
@@ -102,13 +107,13 @@ export default function RegisterPage() {
             type="password"
             placeholder={t('auth.confirmPasswordPlaceholder')}
             error={errors.confirmPassword?.message}
-            className="text-xs bg-white border-[#E2E8F0] text-[#172033]"
+            className="text-xs bg-white border-[#E5E5E5] text-[#1D1D1D]"
             {...register('confirmPassword')}
           />
 
           <Button
             type="submit"
-            className="w-full bg-accent-600 hover:bg-accent-700 text-white text-xs font-semibold py-2.5 shadow-xs"
+            className="w-full text-xs font-semibold py-2.5"
             isLoading={isSubmitting}
             rightIcon={<ArrowRight size={15} />}
           >
@@ -116,7 +121,7 @@ export default function RegisterPage() {
           </Button>
         </form>
 
-        <p className="text-center mt-6 text-xs text-[#64748B]">
+        <p className="text-center mt-6 text-xs text-[#6B6B6B]">
           {t('auth.alreadyHaveAccount')}{' '}
           <Link to="/login" className="text-accent-600 hover:underline font-semibold">
             {t('auth.signInHere')}

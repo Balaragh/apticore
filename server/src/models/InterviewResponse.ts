@@ -2,7 +2,7 @@ import { Schema, model, Document, Types } from 'mongoose';
 
 export interface IInterviewResponse extends Document {
   _id: Types.ObjectId;
-  interviewSessionId: Types.ObjectId;
+  interviewSessionId?: Types.ObjectId;
   questionId: string;
   candidateId: Types.ObjectId;
   answerText: string;
@@ -25,7 +25,7 @@ const interviewResponseSchema = new Schema<IInterviewResponse>(
     interviewSessionId: {
       type: Schema.Types.ObjectId,
       ref: 'InterviewSession',
-      required: true,
+      required: false,
       index: true,
     },
     questionId: {
@@ -69,6 +69,7 @@ const interviewResponseSchema = new Schema<IInterviewResponse>(
       transform: (_doc, ret: any) => {
         ret.id = ret._id.toString();
         ret.answer = ret.answerText;
+        ret.candidateAnswer = ret.answerText;
         ret.timeSpent = ret.timeSpentSeconds;
         delete ret._id;
         delete ret.__v;
@@ -79,7 +80,7 @@ const interviewResponseSchema = new Schema<IInterviewResponse>(
 );
 
 // Compound index so a candidate can have one response per question in a session
-interviewResponseSchema.index({ interviewSessionId: 1, questionId: 1 }, { unique: true });
+interviewResponseSchema.index({ interviewSessionId: 1, questionId: 1 }, { unique: true, sparse: true });
 
 export const InterviewResponse = model<IInterviewResponse>(
   'InterviewResponse',

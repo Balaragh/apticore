@@ -91,6 +91,7 @@ const userSchema = new Schema<IUser>(
     toJSON: {
       transform: (_doc, ret: any) => {
         ret.id = ret._id.toString();
+        ret.isEmailVerified = Boolean(ret.emailVerifiedAt);
         delete ret._id;
         delete ret.__v;
         delete ret.passwordHash;

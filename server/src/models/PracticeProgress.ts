@@ -25,6 +25,11 @@ export interface IPracticeProgress extends Document {
     category: string;
     estimatedHours: number;
   }>;
+  preferredInterviewType?: 'technical' | 'behavioral' | 'system-design' | 'mixed' | 'hr';
+  completedCourseLessons: string[];
+  bookmarkedCourseIds: string[];
+  resumeChecklistDoneIds: string[];
+  questionNotes?: Map<string, string>;
   streakDays: number;
   createdAt: Date;
   updatedAt: Date;
@@ -41,7 +46,12 @@ const practiceProgressSchema = new Schema<IPracticeProgress>(
     },
     targetRole: {
       type: String,
-      default: 'Full Stack Engineer',
+      default: '',
+    },
+    preferredInterviewType: {
+      type: String,
+      enum: ['technical', 'behavioral', 'system-design', 'mixed', 'hr'],
+      default: 'technical',
     },
     practiceGoal: {
       targetQuestions: { type: Number, default: 5 },
@@ -58,11 +68,28 @@ const practiceProgressSchema = new Schema<IPracticeProgress>(
         ref: 'InterviewQuestion',
       },
     ],
+    questionNotes: {
+      type: Map,
+      of: String,
+      default: {},
+    },
+    completedCourseLessons: {
+      type: [String],
+      default: [],
+    },
+    bookmarkedCourseIds: {
+      type: [String],
+      default: [],
+    },
+    resumeChecklistDoneIds: {
+      type: [String],
+      default: [],
+    },
     skillProgress: [
       {
         skill: { type: String, required: true },
         level: { type: String, default: 'intermediate' },
-        score: { type: Number, default: 70 },
+        score: { type: Number, default: 0 },
         questionsPracticed: { type: Number, default: 0 },
       },
     ],

@@ -42,10 +42,11 @@ export function SelfReviewModal({
   const answeredCount = Object.keys(answers).filter((k) => (answers[k] || '').trim().length > 0).length;
   const unansweredCount = questions.length - answeredCount;
   const minutes = Math.max(1, Math.round(elapsedSeconds / 60));
+  const hasPersistedSession = /^[0-9a-fA-F]{24}$/.test(sessionId);
 
   const handleSaveReview = () => {
     const review: SelfReview = {
-      sessionId,
+      sessionId: sessionId || `local-${Date.now()}`,
       confidence,
       clarity,
       difficulty,
@@ -62,7 +63,11 @@ export function SelfReviewModal({
 
   const handleNavigateFeedback = () => {
     handleSaveReview();
-    navigate(`/interview/feedback/${sessionId}`);
+    if (hasPersistedSession) {
+      navigate(`/interview/feedback/${sessionId}`);
+    } else {
+      navigate('/history');
+    }
   };
 
   const handleBackToDashboard = () => {
@@ -72,17 +77,17 @@ export function SelfReviewModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/75 backdrop-blur-sm animate-fade-in">
-      <div className="w-full max-w-2xl bg-white dark:bg-navy-900 rounded-2xl border border-surface-200 dark:border-navy-700 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="w-full max-w-2xl bg-white rounded-2xl border border-surface-200 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-surface-200 dark:border-navy-700 bg-surface-50 dark:bg-navy-800/50 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-surface-200 bg-surface-50 flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-accent-50 dark:bg-accent-900/30 text-accent-700 dark:text-accent-300">
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-accent-50 text-accent-700">
                 Practice Session Completed
               </span>
               <span className="text-xs text-surface-400">Target Role: {role}</span>
             </div>
-            <h3 className="text-lg font-bold text-navy-800 dark:text-white mt-1">
+            <h3 className="text-lg font-bold text-navy-800 mt-1">
               Session Summary & Self-Review
             </h3>
           </div>
@@ -91,22 +96,22 @@ export function SelfReviewModal({
         {/* Body */}
         <div className="p-6 overflow-y-auto space-y-6">
           {/* Quick Metrics Bar */}
-          <div className="grid grid-cols-3 gap-3 p-4 rounded-xl bg-surface-50 dark:bg-navy-800/50 border border-surface-200 dark:border-navy-700 text-center">
+          <div className="grid grid-cols-3 gap-3 p-4 rounded-xl bg-surface-50 border border-surface-200 text-center">
             <div>
               <p className="text-xs text-surface-500">Duration</p>
-              <p className="text-lg font-bold text-navy-800 dark:text-white mt-0.5">
+              <p className="text-lg font-bold text-navy-800 mt-0.5">
                 {Math.floor(elapsedSeconds / 60)}m {elapsedSeconds % 60}s
               </p>
             </div>
             <div>
               <p className="text-xs text-surface-500">Answered</p>
-              <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+              <p className="text-lg font-bold text-[#477A55] mt-0.5">
                 {answeredCount} of {questions.length}
               </p>
             </div>
             <div>
               <p className="text-xs text-surface-500">Unanswered</p>
-              <p className="text-lg font-bold text-amber-600 dark:text-amber-400 mt-0.5">
+              <p className="text-lg font-bold text-[#B98542] mt-0.5">
                 {unansweredCount}
               </p>
             </div>
@@ -114,14 +119,14 @@ export function SelfReviewModal({
 
           {/* Self-Rating Sliders / Stars */}
           <div className="space-y-4">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-surface-500 dark:text-surface-400">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-surface-500">
               Record Your Self-Evaluation
             </h4>
 
             {/* Confidence */}
-            <div className="flex items-center justify-between p-3 rounded-lg border border-surface-200 dark:border-navy-700">
+            <div className="flex items-center justify-between p-3 rounded-lg border border-surface-200">
               <div>
-                <p className="text-sm font-medium text-navy-800 dark:text-white">Delivery Confidence</p>
+                <p className="text-sm font-medium text-navy-800">Delivery Confidence</p>
                 <p className="text-xs text-surface-500">How composed and sure did you feel speaking?</p>
               </div>
               <div className="flex items-center gap-1">
@@ -134,7 +139,7 @@ export function SelfReviewModal({
                   >
                     <Star
                       size={20}
-                      className={star <= confidence ? 'text-amber-400 fill-amber-400' : 'text-surface-300 dark:text-navy-600'}
+                      className={star <= confidence ? 'text-amber-400 fill-amber-400' : 'text-surface-300'}
                     />
                   </button>
                 ))}
@@ -142,9 +147,9 @@ export function SelfReviewModal({
             </div>
 
             {/* Clarity */}
-            <div className="flex items-center justify-between p-3 rounded-lg border border-surface-200 dark:border-navy-700">
+            <div className="flex items-center justify-between p-3 rounded-lg border border-surface-200">
               <div>
-                <p className="text-sm font-medium text-navy-800 dark:text-white">Explanation Clarity</p>
+                <p className="text-sm font-medium text-navy-800">Explanation Clarity</p>
                 <p className="text-xs text-surface-500">Were your points crisp, structured, and easy to follow?</p>
               </div>
               <div className="flex items-center gap-1">
@@ -157,7 +162,7 @@ export function SelfReviewModal({
                   >
                     <Star
                       size={20}
-                      className={star <= clarity ? 'text-accent-500 fill-accent-500' : 'text-surface-300 dark:text-navy-600'}
+                      className={star <= clarity ? 'text-accent-500 fill-accent-500' : 'text-surface-300'}
                     />
                   </button>
                 ))}
@@ -165,9 +170,9 @@ export function SelfReviewModal({
             </div>
 
             {/* Perceived Difficulty */}
-            <div className="flex items-center justify-between p-3 rounded-lg border border-surface-200 dark:border-navy-700">
+            <div className="flex items-center justify-between p-3 rounded-lg border border-surface-200">
               <div>
-                <p className="text-sm font-medium text-navy-800 dark:text-white">Perceived Difficulty</p>
+                <p className="text-sm font-medium text-navy-800">Perceived Difficulty</p>
                 <p className="text-xs text-surface-500">How challenging were these questions for your current level?</p>
               </div>
               <div className="flex items-center gap-1.5 text-xs">
@@ -183,7 +188,7 @@ export function SelfReviewModal({
                     className={`px-3 py-1 rounded-lg border transition-all ${
                       difficulty === d.val
                         ? 'bg-accent-600 text-white border-accent-600 font-semibold'
-                        : 'border-surface-200 dark:border-navy-700 text-surface-600 dark:text-surface-300'
+                        : 'border-surface-200 text-surface-600'
                     }`}
                   >
                     {d.label}
@@ -196,7 +201,7 @@ export function SelfReviewModal({
           {/* Self-Reflection Inputs */}
           <div className="space-y-3">
             <div>
-              <label className="text-xs font-semibold text-navy-700 dark:text-surface-300">
+              <label className="text-xs font-semibold text-navy-700">
                 Key Personal Takeaway (What went well?)
               </label>
               <input
@@ -204,12 +209,12 @@ export function SelfReviewModal({
                 value={keyTakeaway}
                 onChange={(e) => setKeyTakeaway(e.target.value)}
                 placeholder="e.g. Good explanation of virtual DOM reconciliation and event loop"
-                className="mt-1 w-full text-xs sm:text-sm bg-surface-50 dark:bg-navy-950 border border-surface-200 dark:border-navy-700 rounded-lg p-2.5 text-navy-800 dark:text-surface-100 placeholder:text-surface-400 focus:outline-none focus:ring-1 focus:ring-accent-500"
+                className="mt-1 w-full text-xs sm:text-sm bg-surface-50 border border-surface-200 rounded-lg p-2.5 text-navy-800 placeholder:text-surface-400 focus:outline-none focus:ring-1 focus:ring-accent-500"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-navy-700 dark:text-surface-300">
+              <label className="text-xs font-semibold text-navy-700">
                 Focus Area for Next Practice Session
               </label>
               <input
@@ -217,19 +222,22 @@ export function SelfReviewModal({
                 value={areasToImprove}
                 onChange={(e) => setAreasToImprove(e.target.value)}
                 placeholder="e.g. Structure behavioral answers using STAR method more strictly"
-                className="mt-1 w-full text-xs sm:text-sm bg-surface-50 dark:bg-navy-950 border border-surface-200 dark:border-navy-700 rounded-lg p-2.5 text-navy-800 dark:text-surface-100 placeholder:text-surface-400 focus:outline-none focus:ring-1 focus:ring-accent-500"
+                className="mt-1 w-full text-xs sm:text-sm bg-surface-50 border border-surface-200 rounded-lg p-2.5 text-navy-800 placeholder:text-surface-400 focus:outline-none focus:ring-1 focus:ring-accent-500"
               />
             </div>
           </div>
 
           {/* Transparent Notice */}
-          <div className="p-3 rounded-lg bg-surface-50 dark:bg-navy-800/40 border border-surface-200/80 dark:border-navy-700/60 text-[11px] text-surface-500">
-            <strong>Training Note:</strong> In this frontend simulation phase, self-reviews empower you to track genuine progress. When your backend evaluation service is connected, simulated metrics will be replaced with real-time speech and accuracy scoring.
+          <div className="p-3 rounded-lg bg-surface-50 border border-surface-200/80 text-[11px] text-surface-500">
+            <strong>Session Note:</strong>{' '}
+            {hasPersistedSession
+              ? 'Your answers have been submitted to the backend evaluation engine. Open the feedback report to review your rubric breakdown.'
+              : 'Your self-review has been saved locally. Visit Practice History to review past evaluated sessions.'}
           </div>
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-surface-200 dark:border-navy-700 bg-surface-50/50 dark:bg-navy-800/40 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="px-6 py-4 border-t border-surface-200 bg-surface-50/50 flex flex-col sm:flex-row items-center justify-between gap-3">
           <Button
             variant="outline"
             size="sm"
@@ -252,7 +260,7 @@ export function SelfReviewModal({
               onClick={handleNavigateFeedback}
               rightIcon={<ArrowRight size={15} />}
             >
-              View Feedback Report
+              {hasPersistedSession ? 'View Feedback Report' : 'View Practice History'}
             </Button>
           </div>
         </div>

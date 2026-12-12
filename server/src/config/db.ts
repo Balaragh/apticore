@@ -32,9 +32,11 @@ export async function connectDB(): Promise<typeof mongoose | null> {
     return conn;
   } catch (error: any) {
     console.error('❌ Failed to connect to MongoDB:', error.message);
-    console.warn('💡 Tip: Ensure MongoDB is running locally (e.g. `mongod` or Docker `docker run -d -p 27017:27017 mongo:latest`).');
     if (env.NODE_ENV === 'production') {
+      console.error('❌ Fatal: MongoDB connection is mandatory in production. Process exiting.');
       process.exit(1);
+    } else {
+      console.warn('💡 Tip: Ensure MongoDB is running locally (e.g. `mongod` or Docker `docker run -d -p 27017:27017 mongo:latest`).');
     }
     return null;
   }

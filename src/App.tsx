@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
@@ -9,39 +10,48 @@ import { VoiceCaptionsOverlay } from '@/components/ui/voice-captions';
 import { ProtectedRoute, PublicRoute } from '@/components/layout/route-guards';
 import { DashboardLayout } from '@/components/layout/dashboard-layout';
 
-// Pages
-import LandingPage from '@/pages/landing';
-import LoginPage from '@/pages/auth/login';
-import RegisterPage from '@/pages/auth/register';
-import ForgotPasswordPage from '@/pages/auth/forgot-password';
-import ResetPasswordPage from '@/pages/auth/reset-password';
-import EmailVerificationPage from '@/pages/auth/email-verification';
+// Lazy-loaded Pages for Route Code-Splitting
+const LandingPage = lazy(() => import('@/pages/landing'));
+const LoginPage = lazy(() => import('@/pages/auth/login'));
+const RegisterPage = lazy(() => import('@/pages/auth/register'));
+const ForgotPasswordPage = lazy(() => import('@/pages/auth/forgot-password'));
+const ResetPasswordPage = lazy(() => import('@/pages/auth/reset-password'));
+const EmailVerificationPage = lazy(() => import('@/pages/auth/email-verification'));
 
 // 8 Primary Navigation Sections
-import DashboardPage from '@/pages/dashboard';
-import CoursesPage from '@/pages/courses';
-import CourseVideoInterviewPage from '@/pages/interview/course-video';
-import AIMockInterviewPage from '@/pages/interview/mock';
-import ResumePage from '@/pages/resume';
-import ResumePracticePage from '@/pages/resume-practice';
-import AptitudePage from '@/pages/aptitude';
-import GroupDiscussionPage from '@/pages/group-discussion';
+const DashboardPage = lazy(() => import('@/pages/dashboard'));
+const CoursesPage = lazy(() => import('@/pages/courses'));
+const CourseVideoInterviewPage = lazy(() => import('@/pages/interview/course-video'));
+const AIMockInterviewPage = lazy(() => import('@/pages/interview/mock'));
+const ResumePage = lazy(() => import('@/pages/resume'));
+const ResumePracticePage = lazy(() => import('@/pages/resume-practice'));
+const AptitudePage = lazy(() => import('@/pages/aptitude'));
+const GroupDiscussionPage = lazy(() => import('@/pages/group-discussion'));
 
 // Secondary & Ancillary Pages
-import VideoInterviewPage from '@/pages/interview/video';
-import InterviewSetupPage from '@/pages/interview/setup';
-import InterviewSessionPage from '@/pages/interview/session';
-import InterviewFeedbackPage from '@/pages/interview/feedback';
-import InterviewSchedulePage from '@/pages/interview/schedule';
-import LiveInterviewRoomPage from '@/pages/interview/live-room';
-import InterviewModesPage from '@/pages/interview/modes';
-import AIVideoInterviewPage from '@/pages/interview/ai-video';
-import QuestionBankPage from '@/pages/questions';
-import RoadmapPage from '@/pages/roadmap';
-import AnalyticsPage from '@/pages/analytics';
-import HistoryPage from '@/pages/history';
-import SettingsPage from '@/pages/settings';
-import NotFoundPage from '@/pages/not-found';
+const VideoInterviewPage = lazy(() => import('@/pages/interview/video'));
+const InterviewSetupPage = lazy(() => import('@/pages/interview/setup'));
+const InterviewSessionPage = lazy(() => import('@/pages/interview/session'));
+const InterviewFeedbackPage = lazy(() => import('@/pages/interview/feedback'));
+const InterviewSchedulePage = lazy(() => import('@/pages/interview/schedule'));
+const LiveInterviewRoomPage = lazy(() => import('@/pages/interview/live-room'));
+const InterviewModesPage = lazy(() => import('@/pages/interview/modes'));
+const AIVideoInterviewPage = lazy(() => import('@/pages/interview/ai-video'));
+const QuestionBankPage = lazy(() => import('@/pages/questions'));
+const RoadmapPage = lazy(() => import('@/pages/roadmap'));
+const AnalyticsPage = lazy(() => import('@/pages/analytics'));
+const HistoryPage = lazy(() => import('@/pages/history'));
+const SettingsPage = lazy(() => import('@/pages/settings'));
+const NotFoundPage = lazy(() => import('@/pages/not-found'));
+
+function RouteLoadingFallback() {
+  return (
+    <div className="min-h-[50vh] flex flex-col items-center justify-center p-8 text-center" role="status" aria-label="Loading page">
+      <div className="w-8 h-8 border-3 border-[#E5E5E5] border-t-[#1D1D1D] rounded-full animate-spin mb-3" />
+      <span className="text-xs font-medium text-[#6B6B6B]">Loading AptiCore...</span>
+    </div>
+  );
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -68,118 +78,142 @@ export default function App() {
                   duration: 3500,
                   style: {
                     background: '#FFFFFF',
-                    color: '#172033',
+                    color: '#1D1D1D',
                     fontSize: '13px',
                     borderRadius: '12px',
                     padding: '12px 16px',
-                    border: '1px solid #E2E8F0',
-                    boxShadow: '0 4px 12px -2px rgba(15, 23, 42, 0.08)',
+                    border: '1px solid #E5E5E5',
+                    boxShadow: '0 4px 12px -2px rgba(29, 29, 29, 0.08)',
                   },
                   success: {
                     iconTheme: {
-                      primary: '#16A34A',
+                      primary: '#477A55',
                       secondary: '#fff',
                     },
                   },
                   error: {
                     iconTheme: {
-                      primary: '#DC2626',
+                      primary: '#B94A48',
                       secondary: '#fff',
                     },
                   },
                 }}
               />
 
-              <Routes>
-                {/* Public Landing */}
-                <Route path="/" element={<LandingPage />} />
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <Routes>
+                  {/* Public Landing */}
+                  <Route path="/" element={<LandingPage />} />
 
-                {/* Public Auth Routes */}
-                <Route
-                  path="/login"
-                  element={
-                    <PublicRoute>
-                      <LoginPage />
-                    </PublicRoute>
-                  }
-                />
-                <Route
-                  path="/register"
-                  element={
-                    <PublicRoute>
-                      <RegisterPage />
-                    </PublicRoute>
-                  }
-                />
-                <Route
-                  path="/forgot-password"
-                  element={
-                    <PublicRoute>
-                      <ForgotPasswordPage />
-                    </PublicRoute>
-                  }
-                />
-                <Route
-                  path="/reset-password"
-                  element={
-                    <PublicRoute>
-                      <ResetPasswordPage />
-                    </PublicRoute>
-                  }
-                />
-                <Route
-                  path="/verify-email"
-                  element={
-                    <PublicRoute>
-                      <EmailVerificationPage />
-                    </PublicRoute>
-                  }
-                />
+                  {/* Public Auth Routes */}
+                  <Route
+                    path="/login"
+                    element={
+                      <PublicRoute>
+                        <LoginPage />
+                      </PublicRoute>
+                    }
+                  />
+                  <Route
+                    path="/register"
+                    element={
+                      <PublicRoute>
+                        <RegisterPage />
+                      </PublicRoute>
+                    }
+                  />
+                  <Route
+                    path="/forgot-password"
+                    element={
+                      <PublicRoute>
+                        <ForgotPasswordPage />
+                      </PublicRoute>
+                    }
+                  />
+                  <Route
+                    path="/reset-password"
+                    element={
+                      <PublicRoute>
+                        <ResetPasswordPage />
+                      </PublicRoute>
+                    }
+                  />
+                  <Route
+                    path="/verify-email"
+                    element={<EmailVerificationPage />}
+                  />
 
-                {/* Protected App Routes wrapped in Corporate DashboardLayout */}
-                <Route
-                  element={
-                    <ProtectedRoute>
-                      <DashboardLayout />
-                    </ProtectedRoute>
-                  }
-                >
-                  {/* The 8 Primary Required Sections */}
-                  <Route path="/dashboard" element={<DashboardPage />} />
-                  <Route path="/courses" element={<CoursesPage />} />
-                  <Route path="/interview/course-video" element={<CourseVideoInterviewPage />} />
-                  <Route path="/interview/mock" element={<AIMockInterviewPage />} />
-                  <Route path="/resume" element={<ResumePage />} />
-                  <Route path="/resume/practice" element={<ResumePracticePage />} />
-                  <Route path="/aptitude" element={<AptitudePage />} />
-                  <Route path="/group-discussion" element={<GroupDiscussionPage />} />
+                  {/* Compatibility aliases for legacy/prefixed auth paths */}
+                  <Route
+                    path="/auth/verify-email"
+                    element={<EmailVerificationPage />}
+                  />
+                  <Route
+                    path="/auth/reset-password"
+                    element={
+                      <PublicRoute>
+                        <ResetPasswordPage />
+                      </PublicRoute>
+                    }
+                  />
+                  <Route
+                    path="/auth/login"
+                    element={<Navigate to="/login" replace />}
+                  />
+                  <Route
+                    path="/auth/register"
+                    element={<Navigate to="/register" replace />}
+                  />
+                  <Route
+                    path="/auth/forgot-password"
+                    element={<Navigate to="/forgot-password" replace />}
+                  />
 
-                  {/* Secondary & Ancillary Workspaces */}
-                  <Route path="/interview" element={<InterviewModesPage />} />
-                  <Route path="/interview/modes" element={<InterviewModesPage />} />
-                  <Route path="/interview/ai-video" element={<AIVideoInterviewPage />} />
-                  <Route path="/interview/video" element={<VideoInterviewPage />} />
-                  <Route path="/interview/setup" element={<InterviewSetupPage />} />
-                  <Route path="/interview/session" element={<InterviewSessionPage />} />
-                  <Route path="/interview/feedback/:id" element={<InterviewFeedbackPage />} />
-                  <Route path="/interview/schedule" element={<InterviewSchedulePage />} />
-                  <Route path="/interview/live" element={<Navigate to="/interview/schedule" replace />} />
-                  <Route path="/questions" element={<QuestionBankPage />} />
-                  <Route path="/roadmap" element={<RoadmapPage />} />
-                  <Route path="/analytics" element={<AnalyticsPage />} />
-                  <Route path="/history" element={<HistoryPage />} />
-                  <Route path="/settings" element={<SettingsPage />} />
-                </Route>
+                  {/* Protected App Routes wrapped in Corporate DashboardLayout */}
+                  <Route
+                    element={
+                      <ProtectedRoute>
+                        <DashboardLayout />
+                      </ProtectedRoute>
+                    }
+                  >
+                    {/* The 8 Primary Required Sections */}
+                    <Route path="/dashboard" element={<DashboardPage />} />
+                    <Route path="/courses" element={<CoursesPage />} />
+                    <Route path="/interview/course-video" element={<CourseVideoInterviewPage />} />
+                    <Route path="/interview/mock" element={<AIMockInterviewPage />} />
+                    <Route path="/resume" element={<ResumePage />} />
+                    <Route path="/resume/practice" element={<ResumePracticePage />} />
+                    <Route path="/aptitude" element={<AptitudePage />} />
+                    <Route path="/group-discussion" element={<GroupDiscussionPage />} />
 
-                {/* Dedicated Live Peer Interview Room (Supports both authenticated users and invited guests) */}
-                <Route
-                  path="/interview/live/:roomId"
-                  element={<LiveInterviewRoomPage />}
-                />
+                    {/* Secondary & Ancillary Workspaces */}
+                    <Route path="/interview" element={<InterviewModesPage />} />
+                    <Route path="/interview/modes" element={<InterviewModesPage />} />
+                    <Route path="/interview/ai-video" element={<AIVideoInterviewPage />} />
+                    <Route path="/interview/video" element={<VideoInterviewPage />} />
+                    <Route path="/interview/setup" element={<InterviewSetupPage />} />
+                    <Route path="/interview/session" element={<InterviewSessionPage />} />
+                    <Route path="/interview/feedback/:id" element={<InterviewFeedbackPage />} />
+                    <Route path="/interview/schedule" element={<InterviewSchedulePage />} />
+                    <Route path="/interview/live" element={<Navigate to="/interview/schedule" replace />} />
+                    <Route path="/questions" element={<QuestionBankPage />} />
+                    <Route path="/roadmap" element={<RoadmapPage />} />
+                    <Route path="/analytics" element={<AnalyticsPage />} />
+                    <Route path="/history" element={<HistoryPage />} />
+                    <Route path="/settings" element={<SettingsPage />} />
+                  </Route>
 
-                {/* 404 Catch-All */}
-                <Route path="*" element={<NotFoundPage />} />
-              </Routes>
+                  {/* Dedicated Live Peer Interview Room (Supports both authenticated users and invited guests) */}
+                  <Route
+                    path="/interview/live/:roomId"
+                    element={<LiveInterviewRoomPage />}
+                  />
+
+                  {/* 404 Catch-All */}
+                  <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+              </Suspense>
             </BrowserRouter>
           </AuthProvider>
         </VoiceProvider>

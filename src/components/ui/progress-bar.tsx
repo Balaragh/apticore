@@ -9,10 +9,10 @@ interface ProgressBarProps {
 }
 
 const colorClasses = {
-  accent:  'bg-accent-600',
-  success: 'bg-success-600',
-  warning: 'bg-warning-600',
-  error:   'bg-error-600',
+  accent:  'bg-[#A5AD91]',
+  success: 'bg-[#477A55]',
+  warning: 'bg-[#B98542]',
+  error:   'bg-[#B94A48]',
 };
 
 const heightClasses = {
@@ -36,12 +36,12 @@ export function ProgressBar({
   return (
     <div className={`w-full ${className}`}>
       {showLabel && (
-        <div className="flex justify-between text-xs mb-1 text-[#64748B]">
+        <div className="flex justify-between text-xs mb-1 text-[#6B6B6B]">
           <span>Progress</span>
-          <span className="font-semibold text-[#172033]">{Math.round(pct)}%</span>
+          <span className="font-semibold text-[#1D1D1D]">{Math.round(pct)}%</span>
         </div>
       )}
-      <div className={`w-full bg-[#E2E8F0] rounded-full overflow-hidden ${heightClasses[size]}`}>
+      <div className={`w-full bg-[#F1F0EC] border border-[#E5E5E5] rounded-full overflow-hidden ${heightClasses[size]}`}>
         <div
           className={`${colorClasses[activeColor]} ${heightClasses[size]} rounded-full transition-all duration-300`}
           style={{ width: `${pct}%` }}

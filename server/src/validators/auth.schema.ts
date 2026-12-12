@@ -21,6 +21,14 @@ export const forgotPasswordSchema = z.object({
   email: z.string().email('Valid email is required').toLowerCase().trim(),
 });
 
+export const verifyEmailSchema = z.object({
+  token: z.string().min(1, 'Verification token is required').trim(),
+});
+
+export const resendVerificationSchema = z.object({
+  email: z.string().email('Valid email is required').toLowerCase().trim().optional(),
+});
+
 export const resetPasswordSchema = z.object({
   token: z.string().min(1, 'Token is required'),
   password: z
@@ -31,29 +39,33 @@ export const resetPasswordSchema = z.object({
     .regex(/[0-9]/, 'Password must contain at least one number'),
 });
 
-export const updateProfileSchema = z.object({
-  name: z.string().min(2).max(100).optional(),
-  targetJobRoles: z.array(z.string()).optional(),
-  profile: z
-    .object({
-      avatar: z.string().optional(),
-      bio: z.string().max(500).optional(),
-      github: z.string().optional(),
-      linkedin: z.string().optional(),
-      phone: z.string().optional(),
-    })
-    .optional(),
-  preferences: z
-    .object({
-      emailNotifications: z.boolean().optional(),
-      practiceReminders: z.boolean().optional(),
-      weeklyReport: z.boolean().optional(),
-      theme: z.enum(['light', 'dark', 'system']).optional(),
-      profileVisibility: z.enum(['public', 'private']).optional(),
-      dailyGoal: z.number().min(1).max(20).optional(),
-    })
-    .optional(),
-});
+export const updateProfileSchema = z
+  .object({
+    name: z.string().trim().min(2).max(100).optional(),
+    targetJobRoles: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
+    profile: z
+      .object({
+        avatar: z.string().max(500).optional(),
+        bio: z.string().max(500).optional(),
+        github: z.string().max(300).optional(),
+        linkedin: z.string().max(300).optional(),
+        phone: z.string().max(30).optional(),
+      })
+      .strict()
+      .optional(),
+    preferences: z
+      .object({
+        emailNotifications: z.boolean().optional(),
+        practiceReminders: z.boolean().optional(),
+        weeklyReport: z.boolean().optional(),
+        theme: z.enum(['light', 'dark', 'system']).optional(),
+        profileVisibility: z.enum(['public', 'private']).optional(),
+        dailyGoal: z.number().min(1).max(20).optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
 
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Current password is required'),

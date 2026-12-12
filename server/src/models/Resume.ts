@@ -6,7 +6,9 @@ export interface IResume extends Document {
   originalFilename: string;
   detectedMimeType: string;
   fileSize: number;
+  storageProvider: 'local' | 's3' | 'test-mock';
   storageKey: string;
+  storageBucket?: string;
   extractedText: string;
   parsedSkills: Array<{
     name: string;
@@ -32,6 +34,13 @@ export interface IResume extends Document {
   certifications: string[];
   targetRole: string;
   overallScore: number;
+  scoreBreakdown?: {
+    roleAlignment: number;
+    skillBreadth: number;
+    projectDepth: number;
+    experience: number;
+    explanation: string;
+  };
   parsingStatus: 'processing' | 'completed' | 'failed';
   parsingError?: string;
   createdAt: Date;
@@ -58,9 +67,19 @@ const resumeSchema = new Schema<IResume>(
       type: Number,
       required: true,
     },
+    storageProvider: {
+      type: String,
+      enum: ['local', 's3', 'test-mock'],
+      default: 'local',
+      index: true,
+    },
     storageKey: {
       type: String,
       required: true,
+    },
+    storageBucket: {
+      type: String,
+      default: '',
     },
     extractedText: {
       type: String,
@@ -114,9 +133,16 @@ const resumeSchema = new Schema<IResume>(
     },
     overallScore: {
       type: Number,
-      default: 75,
+      default: 0,
       min: 0,
       max: 100,
+    },
+    scoreBreakdown: {
+      roleAlignment: { type: Number, default: 0 },
+      skillBreadth: { type: Number, default: 0 },
+      projectDepth: { type: Number, default: 0 },
+      experience: { type: Number, default: 0 },
+      explanation: { type: String, default: '' },
     },
     parsingStatus: {
       type: String,
@@ -136,6 +162,7 @@ const resumeSchema = new Schema<IResume>(
         ret.id = ret._id.toString();
         delete ret._id;
         delete ret.__v;
+        delete ret.storageBucket;
         return ret;
       },
     },

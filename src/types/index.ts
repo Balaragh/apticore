@@ -4,8 +4,16 @@ export interface User {
   name: string;
   email: string;
   avatar?: string;
-  role: 'user' | 'admin';
+  role: 'user' | 'candidate' | 'interviewer' | 'admin';
   isEmailVerified: boolean;
+  targetJobRoles?: string[];
+  profile?: {
+    avatar?: string;
+    bio?: string;
+    github?: string;
+    linkedin?: string;
+    phone?: string;
+  };
   createdAt: string;
   preferences: UserPreferences;
 }

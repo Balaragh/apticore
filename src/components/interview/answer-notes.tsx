@@ -89,12 +89,12 @@ export function AnswerNotes({
   const words = content.trim() ? content.trim().split(/\s+/).length : 0;
 
   return (
-    <div className="bg-white dark:bg-navy-900 border border-surface-200 dark:border-navy-700 rounded-xl overflow-hidden shadow-sm flex flex-col">
+    <div className="bg-white border border-surface-200 rounded-xl overflow-hidden shadow-sm flex flex-col">
       {/* Header bar */}
-      <div className="px-4 py-2.5 bg-surface-50 dark:bg-navy-800/60 border-b border-surface-200 dark:border-navy-700 flex items-center justify-between">
+      <div className="px-4 py-2.5 bg-surface-50 border-b border-surface-200 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <FileText size={15} className="text-accent-500" />
-          <span className="text-xs font-semibold text-navy-800 dark:text-white">
+          <span className="text-xs font-semibold text-navy-800">
             Candidate Answer & Practice Notes
           </span>
           <span className="text-[10px] text-surface-400">
@@ -110,8 +110,8 @@ export function AnswerNotes({
               onClick={toggleDictation}
               className={`px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 transition-colors ${
                 isDictating
-                  ? 'bg-rose-500 text-white animate-pulse'
-                  : 'text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-navy-700'
+                  ? 'bg-[#FBF0F0]0 text-white animate-pulse'
+                  : 'text-surface-600 hover:bg-surface-100'
               }`}
               title="Dictate with voice"
             >
@@ -124,7 +124,7 @@ export function AnswerNotes({
           <button
             type="button"
             onClick={handleManualSave}
-            className="px-2.5 py-1 rounded-lg text-xs font-medium text-accent-700 dark:text-accent-300 hover:bg-accent-50 dark:hover:bg-accent-950/40 flex items-center gap-1 transition-colors"
+            className="px-2.5 py-1 rounded-lg text-xs font-medium text-accent-700 hover:bg-accent-50 flex items-center gap-1 transition-colors"
           >
             {isSaved ? <Check size={13} className="text-emerald-500" /> : <Save size={13} />}
             <span>{isSaved ? 'Saved' : 'Save'}</span>
@@ -139,12 +139,12 @@ export function AnswerNotes({
           onChange={handleTextChange}
           placeholder={placeholder}
           rows={minRows}
-          className="w-full text-xs sm:text-sm bg-transparent border-0 outline-none text-navy-800 dark:text-surface-100 placeholder:text-surface-400 resize-none leading-relaxed"
+          className="w-full text-xs sm:text-sm bg-transparent border-0 outline-none text-navy-800 placeholder:text-surface-400 resize-none leading-relaxed"
         />
       </div>
 
       {/* Footer */}
-      <div className="px-3 py-1.5 bg-surface-50/50 dark:bg-navy-950/40 border-t border-surface-100 dark:border-navy-800/60 flex items-center justify-between text-[11px] text-surface-400">
+      <div className="px-3 py-1.5 bg-surface-50/50 border-t border-surface-100 flex items-center justify-between text-[11px] text-surface-400">
         <span>Auto-saves locally to your training history</span>
         <button
           type="button"
@@ -152,7 +152,7 @@ export function AnswerNotes({
             navigator.clipboard.writeText(content);
             toast.success('Notes copied to clipboard');
           }}
-          className="hover:text-navy-800 dark:hover:text-white flex items-center gap-1"
+          className="hover:text-navy-800 flex items-center gap-1"
         >
           <Copy size={11} /> Copy
         </button>

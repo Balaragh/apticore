@@ -10,6 +10,7 @@ export interface VoiceInfo {
 
 export interface VoiceSpeechOptions {
   lang: SupportedLanguage;
+  preferredGender?: 'female' | 'male';
   rate?: number;
   pitch?: number;
   volume?: number;
@@ -31,7 +32,7 @@ export interface IVoiceService {
   isPaused(): boolean;
   hasVoiceForLanguage(lang: SupportedLanguage): Promise<boolean>;
   getAvailableVoices(): Promise<VoiceInfo[]>;
-  detectBestVoice(lang: SupportedLanguage): Promise<SpeechSynthesisVoice | null>;
+  detectBestVoice(lang: SupportedLanguage, preferredGender?: 'female' | 'male'): Promise<SpeechSynthesisVoice | null>;
 }
 
 export class BrowserVoiceService implements IVoiceService {
@@ -88,37 +89,72 @@ export class BrowserVoiceService implements IVoiceService {
     return voice !== null;
   }
 
-  public async detectBestVoice(lang: SupportedLanguage): Promise<SpeechSynthesisVoice | null> {
+  public async detectBestVoice(
+    lang: SupportedLanguage,
+    preferredGender?: 'female' | 'male'
+  ): Promise<SpeechSynthesisVoice | null> {
     const voices = await this.voicesLoadedPromise;
     if (voices.length === 0) return null;
 
+    const matchesGender = (v: SpeechSynthesisVoice, gender: 'female' | 'male') => {
+      const name = v.name.toLowerCase();
+      const maleHints = ['prabhat', 'ravi', 'david', 'mark', 'daniel', 'george', 'guy', 'andrew', 'brian', 'madhur', 'hemant', 'valluvar', 'male', 'ryan', 'christopher'];
+      const femaleHints = ['neerja', 'heera', 'zira', 'jenny', 'aria', 'samantha', 'victoria', 'swara', 'kalpana', 'female', 'hazel', 'susan', 'emma', 'ava', 'sonia'];
+      if (gender === 'male') return maleHints.some((h) => name.includes(h));
+      return femaleHints.some((h) => name.includes(h));
+    };
+
     if (lang === 'ta') {
       // Look for Tamil voices
-      return (
-        voices.find((v) => v.lang.toLowerCase().startsWith('ta')) ||
-        voices.find((v) => v.name.toLowerCase().includes('tamil') || v.name.toLowerCase().includes('valluvar')) ||
-        null
+      const taVoices = voices.filter(
+        (v) => v.lang.toLowerCase().startsWith('ta') || v.name.toLowerCase().includes('tamil') || v.name.toLowerCase().includes('valluvar')
       );
+      if (preferredGender) {
+        const gendered = taVoices.find((v) => matchesGender(v, preferredGender));
+        if (gendered) return gendered;
+      }
+      return taVoices[0] || null;
     }
 
     if (lang === 'hi') {
       // Look for Hindi voices
-      return (
-        voices.find((v) => v.lang.toLowerCase().startsWith('hi')) ||
-        voices.find(
-          (v) =>
-            v.name.toLowerCase().includes('hindi') ||
-            v.name.toLowerCase().includes('kalpana') ||
-            v.name.toLowerCase().includes('swara') ||
-            v.name.toLowerCase().includes('madhur') ||
-            v.name.toLowerCase().includes('hemant')
-        ) ||
-        null
+      const hiVoices = voices.filter(
+        (v) =>
+          v.lang.toLowerCase().startsWith('hi') ||
+          v.name.toLowerCase().includes('hindi') ||
+          v.name.toLowerCase().includes('kalpana') ||
+          v.name.toLowerCase().includes('swara') ||
+          v.name.toLowerCase().includes('madhur') ||
+          v.name.toLowerCase().includes('hemant')
       );
+      if (preferredGender) {
+        const gendered = hiVoices.find((v) => matchesGender(v, preferredGender));
+        if (gendered) return gendered;
+      }
+      return hiVoices[0] || null;
     }
 
-    // English: Prefer warm, pleasant Indian English or natural voices
-    const indianEnglish = voices.find(
+    // English: match preferred interviewer gender first when specified
+    const enVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('en'));
+    if (preferredGender) {
+      const indianGendered = enVoices.find(
+        (v) => (v.lang.toLowerCase() === 'en-in' || v.name.toLowerCase().includes('india')) && matchesGender(v, preferredGender)
+      );
+      if (indianGendered) return indianGendered;
+
+      const naturalGendered = enVoices.find(
+        (v) =>
+          matchesGender(v, preferredGender) &&
+          (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Microsoft'))
+      );
+      if (naturalGendered) return naturalGendered;
+
+      const anyGendered = enVoices.find((v) => matchesGender(v, preferredGender));
+      if (anyGendered) return anyGendered;
+    }
+
+    // Fallback English: Prefer warm, pleasant Indian English or natural voices
+    const indianEnglish = enVoices.find(
       (v) =>
         v.lang.toLowerCase() === 'en-in' ||
         v.name.toLowerCase().includes('india') ||
@@ -127,18 +163,17 @@ export class BrowserVoiceService implements IVoiceService {
     );
     if (indianEnglish) return indianEnglish;
 
-    const naturalEnglish = voices.find(
+    const naturalEnglish = enVoices.find(
       (v) =>
-        v.lang.toLowerCase().startsWith('en') &&
-        (v.name.includes('Natural') ||
-          v.name.includes('Samantha') ||
-          v.name.includes('Jenny') ||
-          v.name.includes('Google') ||
-          v.name.includes('Victoria'))
+        v.name.includes('Natural') ||
+        v.name.includes('Samantha') ||
+        v.name.includes('Jenny') ||
+        v.name.includes('Google') ||
+        v.name.includes('Victoria')
     );
     if (naturalEnglish) return naturalEnglish;
 
-    return voices.find((v) => v.lang.toLowerCase().startsWith('en')) || voices[0] || null;
+    return enVoices[0] || voices[0] || null;
   }
 
   /**
@@ -161,7 +196,7 @@ export class BrowserVoiceService implements IVoiceService {
 
     this.stop();
 
-    const selectedVoice = await this.detectBestVoice(options.lang);
+    const selectedVoice = await this.detectBestVoice(options.lang, options.preferredGender);
     const hasNativeVoice = selectedVoice !== null;
 
     if (!hasNativeVoice && options.lang !== 'en') {

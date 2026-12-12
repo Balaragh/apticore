@@ -50,6 +50,10 @@ export interface PracticeQuestionItem {
   difficulty: string;
   question: string;
   options: string[];
+  userAnswer?: number | null;
+  isCorrect?: boolean | null;
+  correctIndex?: number;
+  explanation?: string;
 }
 
 export interface FetchQuestionsResponse {
@@ -97,6 +101,101 @@ export interface SubmitPracticeResponse {
   results: QuestionEvaluationResult[];
 }
 
+export interface StartSessionPayload {
+  domain: AptitudeDomain;
+  difficulty?: AptitudeDifficulty;
+  questionCount?: number;
+  isReviewMode?: boolean;
+  timezone?: string;
+}
+
+export interface StartSessionResponse {
+  session: {
+    id: string;
+    domain: AptitudeDomain;
+    difficulty: string;
+    questionCount: number;
+    status: 'in_progress' | 'completed' | 'abandoned';
+    currentQuestionIndex: number;
+    score: number;
+    accuracy: number;
+    isReviewMode: boolean;
+    startedAt: string;
+    practiceDate: string;
+  } | null;
+  questions: PracticeQuestionItem[];
+  totalRemainingInDomain: number;
+  exhausted: boolean;
+  isReviewMode: boolean;
+  message?: string;
+}
+
+export interface AnswerFeedbackResponse {
+  sessionId: string;
+  questionId: string;
+  canonicalId: string;
+  selectedOption: number;
+  correctIndex: number;
+  isCorrect: boolean;
+  explanation: string;
+  currentScore: number;
+  accuracy: number;
+  currentQuestionIndex: number;
+  totalQuestions: number;
+  isCompleted: boolean;
+  streak: {
+    currentStreak: number;
+    longestStreak: number;
+    isStreakExtendedToday: boolean;
+  };
+}
+
+export interface SessionFinishResponse {
+  session: any;
+  summary: {
+    totalQuestions: number;
+    attemptedCount: number;
+    correctCount: number;
+    incorrectCount: number;
+    accuracy: number;
+    score: number;
+    totalTimeSeconds: number;
+    domain: string;
+    difficulty: string;
+    topicBreakdown: Array<{
+      topic: string;
+      total: number;
+      correct: number;
+      accuracy: number;
+    }>;
+    recommendations: string[];
+  };
+  review: QuestionEvaluationResult[];
+}
+
+export interface PracticeHistoryResponse {
+  recentSessions: Array<{
+    id: string;
+    domain: string;
+    difficulty: string;
+    questionCount: number;
+    score: number;
+    accuracy: number;
+    status: string;
+    startedAt: string;
+    completedAt?: string;
+    practiceDate: string;
+  }>;
+  domainStreaks: Array<{
+    domain: string;
+    currentStreak: number;
+    longestStreak: number;
+    totalQuestionsCompleted: number;
+    totalCorrectAnswers: number;
+    practiceDates: string[];
+  }>;
+}
+
 export const aptitudeApi = {
   /**
    * Fetch complete dashboard with domain streaks, overall progress, and calendar history
@@ -115,7 +214,47 @@ export const aptitudeApi = {
   },
 
   /**
-   * Fetch un-answered questions strictly excluding any answered questions for this user & domain
+   * Start an interactive practice session (guaranteed unseen questions, server-side grading)
+   */
+  async startSession(payload: StartSessionPayload): Promise<StartSessionResponse> {
+    const tz = payload.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+    return apiClient.post<StartSessionResponse>('/aptitude/sessions', {
+      ...payload,
+      timezone: tz,
+    });
+  },
+
+  /**
+   * Get an existing session's current state and questions
+   */
+  async getSession(sessionId: string): Promise<{ session: any; questions: PracticeQuestionItem[] }> {
+    return apiClient.get(`/aptitude/sessions/${sessionId}`);
+  },
+
+  /**
+   * Submit an answer to a single question in an active session
+   */
+  async submitAnswer(sessionId: string, payload: SubmitAnswerPayload): Promise<AnswerFeedbackResponse> {
+    return apiClient.post<AnswerFeedbackResponse>(`/aptitude/sessions/${sessionId}/answer`, payload);
+  },
+
+  /**
+   * Finish practice session and obtain comprehensive score, topic breakdown & explanation review
+   */
+  async finishSession(sessionId: string): Promise<SessionFinishResponse> {
+    return apiClient.post<SessionFinishResponse>(`/aptitude/sessions/${sessionId}/finish`, {});
+  },
+
+  /**
+   * Fetch user's practice history and streaks
+   */
+  async getHistory(domain?: AptitudeDomain): Promise<PracticeHistoryResponse> {
+    const query = domain ? `?domain=${encodeURIComponent(domain)}` : '';
+    return apiClient.get<PracticeHistoryResponse>(`/aptitude/history${query}`);
+  },
+
+  /**
+   * Fetch un-answered questions strictly excluding any answered questions for this user & domain (legacy)
    */
   async getQuestions(params: {
     domain: AptitudeDomain;
@@ -131,7 +270,7 @@ export const aptitudeApi = {
   },
 
   /**
-   * Submit practice session answers and advance streak
+   * Submit practice session answers in batch (legacy)
    */
   async submitPractice(payload: {
     domain: AptitudeDomain;

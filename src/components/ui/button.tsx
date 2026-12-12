@@ -13,15 +13,15 @@ const baseClasses =
 
 const variantClasses = {
   primary:
-    'bg-accent-600 text-white hover:bg-accent-700 active:bg-accent-800 shadow-xs border border-transparent font-semibold',
+    'bg-[#1D1D1D] text-white hover:bg-[#333333] active:bg-[#121212] shadow-xs border border-transparent font-medium',
   secondary:
-    'bg-surface-100 text-[#172033] hover:bg-surface-200 border border-surface-200 font-medium',
+    'bg-[#F1F0EC] text-[#1D1D1D] hover:bg-[#E5E5E5] border border-[#E5E5E5] font-medium',
   outline:
-    'border border-surface-300 text-[#172033] hover:bg-surface-100 bg-white font-medium shadow-xs',
+    'border border-[#E5E5E5] text-[#1D1D1D] hover:bg-[#F7F6F2] bg-white font-medium shadow-[0_1px_2px_rgba(29,29,29,0.03)]',
   ghost:
-    'text-surface-600 hover:text-[#172033] hover:bg-surface-100 font-medium',
+    'text-[#6B6B6B] hover:text-[#1D1D1D] hover:bg-[#F1F0EC] font-medium',
   danger:
-    'bg-error-600 text-white hover:bg-error-500 shadow-xs border border-transparent font-semibold',
+    'bg-[#B94A48] text-white hover:bg-[#9E3D3B] shadow-xs border border-transparent font-medium',
 };
 
 const sizeClasses = {

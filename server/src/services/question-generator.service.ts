@@ -5,18 +5,19 @@ import { InterviewType, Difficulty } from '../types';
 
 export interface GenerateQuestionsOptions {
   userId: string;
-  resume: IResume;
+  resume?: IResume | null;
   targetRole: string;
   interviewType: InterviewType;
   difficulty: Difficulty;
   questionCount: number;
   language?: 'en' | 'ta' | 'hi';
   interviewSessionId?: string;
+  technologies?: string[];
 }
 
 export class QuestionGeneratorService {
   /**
-   * Generates resume-grounded interview questions in the candidate's chosen language.
+   * Generates resume-grounded or role-grounded interview questions in the candidate's chosen language.
    */
   static async generateQuestions(options: GenerateQuestionsOptions): Promise<IInterviewQuestion[]> {
     const {
@@ -28,6 +29,7 @@ export class QuestionGeneratorService {
       questionCount,
       language = 'en',
       interviewSessionId,
+      technologies = [],
     } = options;
 
     const count = Math.min(Math.max(questionCount || 5, 1), 15);
@@ -47,13 +49,13 @@ export class QuestionGeneratorService {
 
     if (hasAIConfig) {
       try {
-        questionsData = await this.generateViaAI(resume, targetRole, interviewType, difficulty, count, language);
+        questionsData = await this.generateViaAI(resume, targetRole, interviewType, difficulty, count, language, technologies);
       } catch (err: any) {
-        console.warn('⚠️ AI Provider failed or timed out. Falling back to grounded resume heuristics:', err.message);
-        questionsData = this.generateGroundedRules(resume, targetRole, interviewType, difficulty, count, language);
+        console.warn('⚠️ AI Provider failed or timed out. Falling back to grounded heuristics:', err.message);
+        questionsData = this.generateGroundedRules(resume, targetRole, interviewType, difficulty, count, language, technologies);
       }
     } else {
-      questionsData = this.generateGroundedRules(resume, targetRole, interviewType, difficulty, count, language);
+      questionsData = this.generateGroundedRules(resume, targetRole, interviewType, difficulty, count, language, technologies);
     }
 
     // Persist questions in MongoDB
@@ -62,13 +64,16 @@ export class QuestionGeneratorService {
       const q = questionsData[i];
       const doc = await InterviewQuestion.create({
         userId,
-        resumeId: resume._id,
+        resumeId: resume?._id || undefined,
         interviewSessionId: interviewSessionId || undefined,
         questionText: q.questionText,
         category: q.category,
         difficulty: q.difficulty,
         sourceContext: q.sourceContext,
         expectedSkills: q.expectedSkills,
+        topic: q.expectedSkills[0] || targetRole,
+        role: targetRole,
+        tags: q.expectedSkills,
         questionOrder: i + 1,
         generatedBy: q.generatedBy,
         language,
@@ -83,38 +88,41 @@ export class QuestionGeneratorService {
   }
 
   /**
-   * Generates grounded questions directly from actual skills and projects extracted from the candidate's resume,
+   * Generates grounded questions directly from actual skills and projects extracted from candidate resume or chosen role/techs,
    * localized into Tamil, Hindi, or English while preserving technical keywords.
    */
   private static generateGroundedRules(
-    resume: IResume,
+    resume: IResume | null | undefined,
     targetRole: string,
     interviewType: InterviewType,
     difficulty: Difficulty,
     count: number,
-    language: 'en' | 'ta' | 'hi' = 'en'
+    language: 'en' | 'ta' | 'hi' = 'en',
+    technologies: string[] = []
   ) {
     const questions: any[] = [];
-    const skills = resume.parsedSkills.map((s) => s.name);
-    const projects = resume.parsedProjects;
-    const experiences = resume.parsedExperience;
+    const skills = resume ? resume.parsedSkills.map((s) => s.name) : technologies;
+    const projects = resume?.parsedProjects || [];
+    const experiences = resume?.parsedExperience || [];
 
-    // 1. Project-grounded technical questions
+    // 1. Build candidate pools grounded in verified resume elements
+    const projectQuestions: any[] = [];
     if (projects.length > 0) {
       for (const proj of projects) {
-        if (questions.length >= count) break;
-        const techs = proj.technologies.length > 0 ? proj.technologies.join(', ') : 'the chosen stack';
+        const techs = proj.technologies.length > 0 ? proj.technologies.join(', ') : 'the project tech stack';
 
-        let questionText = `In your project "${proj.title}", you utilized ${techs}. Could you walk me through the overall architectural decisions you made, and what major performance or scaling bottlenecks you encountered?`;
+        let questionText = `In your project "${proj.title}", you worked with ${techs}. Could you walk me through the overall architectural decisions you made, and what major performance or scaling bottlenecks you encountered?`;
         if (language === 'ta') {
           questionText = `உங்கள் project "${proj.title}"-ல் நீங்கள் ${techs} பயன்படுத்தியுள்ளீர்கள். இதன் ஒட்டுமொத்த architectural முடிவுகள் மற்றும் எதிர்கொண்ட முக்கிய performance/scaling சவால்களைப் பற்றி விளக்க முடியுமா?`;
         } else if (language === 'hi') {
           questionText = `आपके प्रोजेक्ट "${proj.title}" में आपने ${techs} का उपयोग किया था। क्या आप इसके architectural निर्णयों और मुख्य performance या scaling चुनौतियों के बारे में बता सकते हैं?`;
         }
 
-        questions.push({
+        const category = interviewType === 'behavioral' ? 'behavioral' : interviewType === 'technical' ? 'technical' : 'system-design';
+
+        projectQuestions.push({
           questionText,
-          category: interviewType === 'behavioral' ? 'behavioral' : 'technical',
+          category,
           difficulty,
           sourceContext: `Grounded in Resume Project: "${proj.title}"`,
           expectedSkills: proj.technologies.slice(0, 4),
@@ -139,9 +147,8 @@ export class QuestionGeneratorService {
     }
 
     // 2. Skill-grounded questions
+    const skillQuestions: any[] = [];
     for (const skill of skills) {
-      if (questions.length >= count) break;
-
       let questionText = `Your resume highlights proficiency with ${skill}. How have you leveraged ${skill} in a production or intensive project environment to optimize reliability or developer velocity?`;
       if (language === 'ta') {
         questionText = `உங்கள் resume-ல் ${skill} திறன் குறிப்பிடப்பட்டுள்ளது. நம்பகத்தன்மை அல்லது செயல்திறனை அதிகரிக்க நிஜமான project-ல் ${skill}-ஐ எவ்வாறு பயன்படுத்தினீர்கள்?`;
@@ -149,9 +156,9 @@ export class QuestionGeneratorService {
         questionText = `आपके रिज्यूमे में ${skill} में दक्षता दिखाई गई है। आपने विश्वसनीयता या डेवलपर दक्षता को बेहतर बनाने के लिए किसी प्रोजेक्ट में ${skill} का उपयोग कैसे किया?`;
       }
 
-      questions.push({
+      skillQuestions.push({
         questionText,
-        category: interviewType,
+        category: interviewType === 'behavioral' ? 'behavioral' : 'technical',
         difficulty,
         sourceContext: `Grounded in Resume Skill: "${skill}"`,
         expectedSkills: [skill],
@@ -175,22 +182,23 @@ export class QuestionGeneratorService {
     }
 
     // 3. Experience / Behavioral questions
+    const experienceQuestions: any[] = [];
     if (experiences.length > 0) {
       for (const exp of experiences) {
-        if (questions.length >= count) break;
+        const companyPhrase = exp.company ? ` at ${exp.company}` : '';
 
-        let questionText = `During your role as ${exp.role} at ${exp.company}, tell me about a time you had to deliver a critical milestone under tight deadlines or ambiguous requirements. How did you prioritize?`;
+        let questionText = `During your experience as ${exp.role}${companyPhrase}, tell me about a time you had to deliver a critical milestone under tight deadlines or ambiguous requirements. How did you prioritize?`;
         if (language === 'ta') {
-          questionText = `${exp.company}-ல் ${exp.role} பணியில் இருந்தபோது, இறுக்கமான காலக்கெடுவுக்குள் ஒரு முக்கிய பணியை முடிக்க வேண்டிய சூழல் ஏற்பட்டதா? நீங்கள் எவ்வாறு முன்னுரிமை அளித்தீர்கள்?`;
+          questionText = `${exp.company ? exp.company + '-ல் ' : ''}${exp.role} பணியில் இருந்தபோது, இறுக்கமான காலக்கெடுவுக்குள் ஒரு முக்கிய பணியை முடிக்க வேண்டிய சூழல் ஏற்பட்டதா? நீங்கள் எவ்வாறு முன்னுரிமை அளித்தீர்கள்?`;
         } else if (language === 'hi') {
-          questionText = `${exp.company} में ${exp.role} के रूप में, किसी ऐसे समय के बारे में बताएं जब आपको सख्त समयसीमा में महत्वपूर्ण प्रोजेक्ट पूरा करना था। आपने प्राथमिकताओं को कैसे तय किया?`;
+          questionText = `${exp.company ? exp.company + ' में ' : ''}${exp.role} के रूप में, किसी ऐसे समय के बारे में बताएं जब आपको सख्त समयसीमा में महत्वपूर्ण काम पूरा करना था। आपने प्राथमिकताओं को कैसे तय किया?`;
         }
 
-        questions.push({
+        experienceQuestions.push({
           questionText,
-          category: 'behavioral',
+          category: 'behavioral' as const,
           difficulty,
-          sourceContext: `Grounded in Work Experience: ${exp.role} at ${exp.company}`,
+          sourceContext: `Grounded in Work Experience: ${exp.role}${companyPhrase}`,
           expectedSkills: ['Communication', 'Prioritization', 'Leadership'],
           hints: ['Use the STAR method: Situation, Task, Action, Result.'],
           expectedPoints: [
@@ -199,13 +207,32 @@ export class QuestionGeneratorService {
             'Measurable project outcome',
           ],
           sampleStarGuide: {
-            situation: `Tight deadline for a core feature deliverable at ${exp.company}`,
+            situation: `Tight deadline for a core feature deliverable${companyPhrase}`,
             task: `Deliver the feature without compromising test coverage or security`,
             action: `Prioritized the MVP scope, coordinated with team leads, and automated regression tests`,
             result: `Shipped on schedule with zero high-severity incidents reported in release`,
           },
           generatedBy: 'resume-rule' as const,
         });
+      }
+    }
+
+    // Interleave questions to provide a balanced mixture of project, technical, and behavioral questions
+    let pIdx = 0;
+    let sIdx = 0;
+    let eIdx = 0;
+    while (questions.length < count && (pIdx < projectQuestions.length || sIdx < skillQuestions.length || eIdx < experienceQuestions.length)) {
+      if (pIdx < projectQuestions.length && questions.length < count) {
+        questions.push(projectQuestions[pIdx++]);
+      }
+      if (sIdx < skillQuestions.length && questions.length < count) {
+        questions.push(skillQuestions[sIdx++]);
+      }
+      if (eIdx < experienceQuestions.length && questions.length < count) {
+        questions.push(experienceQuestions[eIdx++]);
+      }
+      if (sIdx < skillQuestions.length && questions.length < count) {
+        questions.push(skillQuestions[sIdx++]);
       }
     }
 
@@ -255,18 +282,21 @@ export class QuestionGeneratorService {
    * Calls AI provider (e.g. Gemini / OpenAI) with prompt injection defenses and language instructions.
    */
   private static async generateViaAI(
-    resume: IResume,
+    resume: IResume | null | undefined,
     targetRole: string,
     interviewType: string,
     difficulty: string,
     count: number,
-    language: 'en' | 'ta' | 'hi' = 'en'
+    language: 'en' | 'ta' | 'hi' = 'en',
+    technologies: string[] = []
   ) {
     // Defend against prompt injection: strip system instruction delimiters from resume
-    const safeResumeText = (resume.extractedText || '')
-      .substring(0, 4000)
-      .replace(/```/g, '')
-      .replace(/system:/gi, '');
+    const safeResumeText = resume
+      ? (resume.extractedText || '')
+          .substring(0, 4000)
+          .replace(/```/g, '')
+          .replace(/system:/gi, '')
+      : `Target Focus Technologies: ${technologies.join(', ') || targetRole}`;
 
     const languageInstruction =
       language === 'ta'

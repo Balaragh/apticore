@@ -44,7 +44,7 @@ export function LanguageSelector({
   // Variant: Segmented Toggle Buttons
   if (variant === 'segmented') {
     return (
-      <div className={`inline-flex items-center rounded-xl bg-[#F8FAFC] p-1 border border-[#E2E8F0] ${className}`}>
+      <div className={`inline-flex items-center rounded-xl bg-[#F1F0EC] p-1 border border-[#E5E5E5] ${className}`}>
         {SUPPORTED_LANGUAGES.map((item) => {
           const isActive = item.code === language;
           return (
@@ -52,14 +52,14 @@ export function LanguageSelector({
               key={item.code}
               type="button"
               onClick={() => handleSelect(item.code)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer ${
                 isActive
-                  ? 'bg-white text-accent-700 shadow-xs border border-[#E2E8F0]'
-                  : 'text-[#64748B] hover:text-[#172033]'
+                  ? 'bg-white text-[#1D1D1D] shadow-xs border border-[#E5E5E5]'
+                  : 'text-[#6B6B6B] hover:text-[#1D1D1D]'
               }`}
             >
               <span>{item.nativeName}</span>
-              {isActive && <span className="w-1.5 h-1.5 rounded-full bg-accent-600" />}
+              {isActive && <span className="w-1.5 h-1.5 rounded-full bg-[#A5AD91]" />}
             </button>
           );
         })}
@@ -78,22 +78,22 @@ export function LanguageSelector({
               key={item.code}
               type="button"
               onClick={() => handleSelect(item.code)}
-              className={`p-4 rounded-xl border text-left transition-all relative ${
+              className={`p-4 rounded-xl border text-left transition-all relative cursor-pointer ${
                 isSelected
-                  ? 'bg-accent-600/5 border-accent-600 ring-2 ring-accent-600/20'
-                  : 'bg-white border-[#E2E8F0] hover:bg-[#F8FAFC] hover:border-surface-300'
+                  ? 'bg-[#F1F0EC] border-[#1D1D1D] ring-1 ring-[#1D1D1D]/15'
+                  : 'bg-white border-[#E5E5E5] hover:bg-[#F7F6F2]'
               }`}
             >
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-sm font-bold text-[#172033]">{item.nativeName}</span>
+                <span className="text-sm font-semibold text-[#1D1D1D]">{item.nativeName}</span>
                 {isSelected && (
-                  <span className="w-5 h-5 rounded-full bg-accent-600 text-white flex items-center justify-center shrink-0">
+                  <span className="w-5 h-5 rounded-full bg-[#1D1D1D] text-white flex items-center justify-center shrink-0">
                     <Check size={12} strokeWidth={3} />
                   </span>
                 )}
               </div>
-              <p className="text-xs text-[#64748B]">{item.name}</p>
-              <span className="mt-2 inline-block font-mono text-[10px] text-accent-600 font-semibold bg-accent-600/10 px-2 py-0.5 rounded">
+              <p className="text-xs text-[#6B6B6B]">{item.name}</p>
+              <span className="mt-2 inline-block font-mono text-[10px] text-[#1D1D1D] font-medium bg-[#F7F6F2] border border-[#E5E5E5] px-2 py-0.5 rounded">
                 {item.localeCode}
               </span>
             </button>
@@ -109,24 +109,24 @@ export function LanguageSelector({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#172033] shadow-xs transition-all focus:outline-none focus:ring-2 focus:ring-accent-600/20"
+        className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#E5E5E5] bg-white hover:bg-[#F7F6F2] text-xs font-medium text-[#1D1D1D] transition-all focus:outline-none focus:ring-2 focus:ring-[#1D1D1D]/15 cursor-pointer"
         aria-expanded={isOpen}
         aria-haspopup="true"
         title="Switch language (English, தமிழ், हिन्दी)"
       >
-        <Languages size={15} className="text-accent-600 shrink-0" />
+        <Languages size={15} className="text-[#1D1D1D] shrink-0" />
         <span className={variant === 'compact' ? 'hidden sm:inline' : 'inline'}>
           {currentOption.nativeName}
         </span>
         <ChevronDown
           size={13}
-          className={`text-[#64748B] transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+          className={`text-[#6B6B6B] transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
         />
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-white border border-[#E2E8F0] shadow-lg py-1 z-50 animate-in fade-in zoom-in-95 duration-100">
-          <div className="px-3 py-1.5 border-b border-[#E2E8F0] text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+        <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-white border border-[#E5E5E5] shadow-lg py-1 z-50">
+          <div className="px-3 py-1.5 border-b border-[#E5E5E5] text-[10px] font-semibold uppercase tracking-wider text-[#929292]">
             Select Language / மொழி / भाषा
           </div>
           {SUPPORTED_LANGUAGES.map((item) => {
@@ -136,17 +136,17 @@ export function LanguageSelector({
                 key={item.code}
                 type="button"
                 onClick={() => handleSelect(item.code)}
-                className={`w-full flex items-center justify-between px-3.5 py-2 text-xs text-left transition-colors ${
+                className={`w-full flex items-center justify-between px-3.5 py-2 text-xs text-left transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-accent-600/10 text-accent-700 font-bold'
-                    : 'text-[#172033] hover:bg-[#F8FAFC]'
+                    ? 'bg-[#F1F0EC] text-[#1D1D1D] font-semibold'
+                    : 'text-[#1D1D1D] hover:bg-[#F7F6F2]'
                 }`}
               >
                 <div>
                   <span className="block">{item.nativeName}</span>
-                  <span className="text-[10px] text-[#64748B] font-normal">{item.name}</span>
+                  <span className="text-[10px] text-[#6B6B6B] font-normal">{item.name}</span>
                 </div>
-                {isSelected && <Check size={14} className="text-accent-600" />}
+                {isSelected && <Check size={14} className="text-[#A5AD91]" />}
               </button>
             );
           })}

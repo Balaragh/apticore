@@ -4,6 +4,7 @@ import { Session, User } from '../models';
 import { hashToken } from '../utils/crypto';
 import { sendError } from '../utils/response';
 import { env } from '../config/env';
+import { getClearCookieOptions } from '../services/auth.service';
 
 export async function authenticate(
   req: AuthenticatedRequest,
@@ -32,14 +33,16 @@ export async function authenticate(
     });
 
     if (!session) {
-      // Clear invalid cookie
-      res.clearCookie(env.SESSION_COOKIE_NAME);
+      // Clear invalid cookie using matching domain/path/SameSite attributes
+      res.clearCookie(env.SESSION_COOKIE_NAME, getClearCookieOptions());
       sendError(res, 'Session expired or invalid. Please log in again.', 401, 'SESSION_EXPIRED');
       return;
     }
 
     const user = await User.findById(session.userId);
     if (!user || user.accountStatus !== 'active') {
+      await Session.findByIdAndUpdate(session._id, { revokedAt: new Date() }).catch(() => {});
+      res.clearCookie(env.SESSION_COOKIE_NAME, getClearCookieOptions());
       sendError(res, 'User account is inactive or disabled.', 403, 'ACCOUNT_INACTIVE');
       return;
     }
@@ -76,6 +79,29 @@ export function requireRole(...allowedRoles: UserRole[]) {
 
     next();
   };
+}
+
+export function requireEmailVerified(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): void {
+  if (!req.user) {
+    sendError(res, 'Authentication required', 401, 'UNAUTHORIZED');
+    return;
+  }
+
+  if (!req.user.isEmailVerified) {
+    sendError(
+      res,
+      'Email verification required. Please verify your email address to access this feature.',
+      403,
+      'EMAIL_NOT_VERIFIED'
+    );
+    return;
+  }
+
+  next();
 }
 
 export async function optionalAuthenticate(

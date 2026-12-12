@@ -1,126 +1,75 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Sparkles, Video, Mic, MicOff, Volume2, PhoneOff, Clock, ArrowRight,
-  RotateCcw, Award, CheckCircle2, ChevronRight, User, Languages, AlertCircle
+  Sparkles, Mic, MicOff, Volume2, PhoneOff, ArrowRight,
+  RotateCcw, Award, ChevronRight, User, AlertCircle, CheckCircle2
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useMediaDevices } from '@/hooks/useMediaDevices';
 import { AIInterviewerAvatar } from '@/components/interview/ai-interviewer-avatar';
-import { speakQuestion, stopSpeaking, createSpeechRecognizer, isSpeechRecognitionSupported, type VoiceLanguage } from '@/lib/speech';
+import { InterviewerSelector } from '@/components/interview/interviewer-selector';
+import { getPersonaById } from '@/lib/personas';
+import {
+  speakQuestion,
+  stopSpeaking,
+  createSpeechRecognizer,
+  isSpeechRecognitionSupported,
+  type VoiceLanguage,
+} from '@/lib/speech';
 import { useLanguage } from '@/contexts/language-context';
+import { interviewApi } from '@/services/interview.api';
+import { questionsApi } from '@/services/questions.api';
+import { avatarApi, type ConversationalChatResponse } from '@/services/avatar.api';
+import type { InterviewQuestion, InterviewType, Difficulty } from '@/types';
 import toast from 'react-hot-toast';
 
-interface MockQuestion {
-  id: string;
-  role: string;
-  type: 'Technical' | 'HR' | 'Behavioral' | 'Mixed';
-  text: Record<VoiceLanguage, string>;
-  hints: string[];
-  suggestedAnswer: string;
-  followUp: Record<VoiceLanguage, string>;
+interface EvaluatedTurn {
+  questionId: string;
+  questionText: string;
+  candidateAnswer: string;
+  score: number;
+  strengths: string[];
+  improvements: string[];
 }
-
-const MOCK_QUESTION_BANK: MockQuestion[] = [
-  {
-    id: 'mq-1',
-    role: 'Frontend Developer',
-    type: 'Technical',
-    text: {
-      en: 'How does the browser rendering engine construct the DOM, CSSOM, and Render Tree during initial page load?',
-      ta: 'ஆரம்ப பக்க ஏற்றத்தின் போது உலாவி ரெண்டரிங் இயந்திரம் DOM, CSSOM மற்றும் Render Tree-ஐ எவ்வாறு உருவாக்குகிறது?',
-      hi: 'शुरुआती पेज लोड के दौरान ब्राउज़र रेंडरिंग इंजन DOM, CSSOM और Render Tree का निर्माण कैसे करता है?',
-    },
-    hints: ['Critical Rendering Path', 'Layout vs Paint', 'Render-blocking CSS'],
-    suggestedAnswer: 'The browser parses HTML byte-by-byte into tokens, nodes, and the DOM tree. Concurrently, linked CSS files are parsed into the CSSOM. The engine combines the DOM and CSSOM into the Render Tree, containing only visible elements, before computing geometry (Layout) and pixel coloring (Paint).',
-    followUp: {
-      en: 'How do async and defer script attributes optimize this critical rendering path?',
-      ta: 'async மற்றும் defer script பண்புக்கூறுகள் இந்த முக்கியமான ரெண்டரிங் பாதையை எவ்வாறு மேம்படுத்துகின்றன?',
-      hi: 'async और defer script एट्रिब्यूट्स इस क्रिटिकल रेंडरिंग पाथ को कैसे ऑप्टिमाइज़ करते हैं?',
-    },
-  },
-  {
-    id: 'mq-2',
-    role: 'Backend Developer',
-    type: 'Technical',
-    text: {
-      en: 'Explain how you design a resilient rate limiter for a distributed public API handling 50,000 requests per second.',
-      ta: 'வினாடிக்கு 50,000 கோரிக்கைகளைக் கையாளும் விநியோகிக்கப்பட்ட பொது API-க்கு நீங்கள் எவ்வாறு Rate Limiter-ஐ வடிவமைப்பீர்கள்?',
-      hi: 'प्रति सेकंड 50,000 अनुरोधों को संभालने वाले वितरित सार्वजनिक API के लिए आप एक रेट लिमिटर कैसे डिज़ाइन करेंगे?',
-    },
-    hints: ['Token Bucket / Leaky Bucket', 'Redis with Lua script', 'Race condition prevention'],
-    suggestedAnswer: 'Implement a Token Bucket or Sliding Window Counter using an in-memory Redis cluster. Use atomic Lua scripts to evaluate token availability and increment counts in a single network round-trip, preventing race conditions under high concurrent load.',
-    followUp: {
-      en: 'What strategy would you employ if the central Redis instance becomes temporarily unavailable?',
-      ta: 'மத்திய Redis தற்காலிகமாக கிடைக்காமல் போனால் என்ன உத்தியைப் பயன்படுத்துவீர்கள்?',
-      hi: 'यदि केंद्रीय Redis सर्वर अस्थायी रूप से अनुपलब्ध हो जाता है तो आप किस रणनीति का उपयोग करेंगे?',
-    },
-  },
-  {
-    id: 'mq-3',
-    role: 'Full Stack Developer',
-    type: 'Behavioral',
-    text: {
-      en: 'Tell me about a time when you received harsh critical feedback on a pull request or design doc, and how you responded.',
-      ta: 'ஒரு Pull Request அல்லது Design ஆவணத்தில் கடுமையான விமர்சனங்களைப் பெற்ற அனுபவத்தையும், அதற்கு நீங்கள் எவ்வாறு பதிலளித்தீர்கள் என்பதையும் கூறுங்கள்.',
-      hi: 'उस समय के बारे में बताएं जब आपको किसी Pull Request या डिज़ाइन दस्तावेज़ पर आलोचनात्मक प्रतिक्रिया मिली और आपने क्या प्रतिक्रिया दी।',
-    },
-    hints: ['STAR method', 'Separating ego from code', 'Constructive learning'],
-    suggestedAnswer: 'I welcomed the peer critique as an opportunity for technical growth. Rather than becoming defensive, I scheduled a 15-minute sync with the reviewer to understand the edge-case latency concern they flagged, benchmarked the alternative solution, and documented the lesson in our team wiki.',
-    followUp: {
-      en: 'How did this experience shape the way you conduct code reviews for your peers now?',
-      ta: 'இந்த அனுபவம் உங்கள் சக ஊழியர்களுக்கான குறியீட்டு மதிப்பாய்வுகளை இப்போது நீங்கள் எவ்வாறு நடத்துகிறீர்கள் என்பதை எவ்வாறு மாற்றியது?',
-      hi: 'इस अनुभव ने आपके साथियों के लिए कोड समीक्षा करने के तरीके को कैसे प्रभावित किया?',
-    },
-  },
-  {
-    id: 'mq-4',
-    role: 'General HR',
-    type: 'HR',
-    text: {
-      en: 'Where do you see yourself professionally in the next 3 to 5 years, and what skills do you plan to master first?',
-      ta: 'அடுத்த 3 முதல் 5 ஆண்டுகளில் உங்களை தொழில்ரீதியாக எங்கு பார்க்கிறீர்கள், முதலில் எந்தத் திறன்களைக் கற்க திட்டமிட்டுள்ளீர்கள்?',
-      hi: 'अगले 3 से 5 वर्षों में आप खुद को पेशेवर रूप से कहाँ देखते हैं, और आप पहले कौन से कौशल में महारत हासिल करने की योजना बना रहे हैं?',
-    },
-    hints: ['Alignment with company growth', 'Depth before breadth', 'Mentorship and ownership'],
-    suggestedAnswer: 'Over the next 3 to 5 years, I aim to grow into a senior technical contributor with deep ownership of core architecture, contributing directly to high-availability product features while actively mentoring junior developers and driving best engineering practices.',
-    followUp: {
-      en: 'How do you prioritize your personal learning when project deadlines are tight?',
-      ta: 'திட்டத்தின் காலக்கெடு இறுக்கமாக இருக்கும்போது உங்கள் தனிப்பட்ட கற்றலுக்கு எவ்வாறு முன்னுரிமை அளிக்கிறீர்கள்?',
-      hi: 'जब प्रोजेक्ट की समयसीमा सख्त होती है तो आप अपने व्यक्तिगत सीखने को कैसे प्राथमिकता देते हैं?',
-    },
-  },
-];
 
 export default function AIMockInterviewPage() {
   const navigate = useNavigate();
-  const { language: appLanguage, setLanguage: setAppLanguage } = useLanguage();
+  const { language: appLanguage } = useLanguage();
 
   const [phase, setPhase] = useState<'config' | 'live' | 'results'>('config');
 
-  // Config
+  // Configuration
   const [role, setRole] = useState('Frontend Developer');
   const [customRole, setCustomRole] = useState('');
   const [interviewType, setInterviewType] = useState<'Technical' | 'HR' | 'Behavioral' | 'Mixed'>('Mixed');
   const [difficulty, setDifficulty] = useState<'Beginner' | 'Intermediate' | 'Advanced'>('Intermediate');
   const [langPreference, setLangPreference] = useState<VoiceLanguage>(appLanguage);
   const [questionCount, setQuestionCount] = useState<number>(3);
+  const [selectedPersonaId, setSelectedPersonaId] = useState<string>(() => {
+    try {
+      return sessionStorage.getItem('apticore_interviewer_persona') || 'sarah';
+    } catch {
+      return 'sarah';
+    }
+  });
+  const activePersona = getPersonaById(selectedPersonaId);
 
-  // Active session
-  const [questions, setQuestions] = useState<MockQuestion[]>([]);
+  // Active backend-connected session state
+  const [backendSessionId, setBackendSessionId] = useState<string | null>(null);
+  const [questions, setQuestions] = useState<InterviewQuestion[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [typedAnswer, setTypedAnswer] = useState('');
   const [speechTranscript, setSpeechTranscript] = useState('');
   const [isMicListening, setIsMicListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
+  const [isEvaluating, setIsEvaluating] = useState(false);
   const [activeFollowUpText, setActiveFollowUpText] = useState<string | null>(null);
-  const [followUpDone, setFollowUpDone] = useState<Record<string, boolean>>({});
+  const [evaluatedTurns, setEvaluatedTurns] = useState<EvaluatedTurn[]>([]);
+  const [questionStartMs, setQuestionStartMs] = useState<number>(Date.now());
 
-  // Media
   const { stream, isCameraActive, startMedia, stopMedia, toggleCamera } = useMediaDevices();
   const videoPreviewRef = useRef<HTMLVideoElement | null>(null);
   const recognizerRef = useRef<any>(null);
@@ -132,9 +81,7 @@ export default function AIMockInterviewPage() {
   useEffect(() => {
     if (videoPreviewRef.current && stream) {
       videoPreviewRef.current.srcObject = stream;
-      videoPreviewRef.current.play().catch((err) => {
-        console.warn('Candidate video preview autoplay notice:', err);
-      });
+      videoPreviewRef.current.play().catch(() => {});
     }
   }, [stream, phase, isCameraActive]);
 
@@ -146,40 +93,116 @@ export default function AIMockInterviewPage() {
     };
   }, [stopMedia]);
 
-  const handleStart = async () => {
-    // Filter questions matching type or mixed
-    let pool = MOCK_QUESTION_BANK;
-    if (interviewType !== 'Mixed') {
-      const filtered = MOCK_QUESTION_BANK.filter((q) => q.type === interviewType);
-      if (filtered.length > 0) pool = filtered;
-    }
+  const effectiveRole = customRole.trim() || role;
 
-    const selected = pool.slice(0, questionCount);
-    setQuestions(selected);
-    setCurrentIdx(0);
-    setAnswers({});
-    setActiveFollowUpText(null);
-    setFollowUpDone({});
+  const mapTypeToBackend = (t: typeof interviewType): InterviewType => {
+    if (t === 'Technical') return 'technical';
+    if (t === 'Behavioral') return 'behavioral';
+    if (t === 'HR') return 'hr';
+    return 'mixed';
+  };
 
-    await startMedia();
-    setPhase('live');
-
-    // Read question
-    setTimeout(() => {
-      if (selected[0]) {
-        readCurrentPrompt(selected[0].text[langPreference] || selected[0].text.en);
-      }
-    }, 800);
+  const mapDifficultyToBackend = (d: typeof difficulty): Difficulty => {
+    if (d === 'Beginner') return 'easy';
+    if (d === 'Advanced') return 'hard';
+    return 'medium';
   };
 
   const readCurrentPrompt = (text: string) => {
+    if (!text) return;
     stopSpeaking();
     setIsSpeaking(true);
     speakQuestion(
       text,
       () => setIsSpeaking(false),
-      langPreference
+      langPreference,
+      activePersona.voiceProfile.rate,
+      activePersona.voiceProfile.gender,
+      activePersona.voiceProfile.pitch
     );
+  };
+
+  const handleStart = async () => {
+    setIsStarting(true);
+    const mappedType = mapTypeToBackend(interviewType);
+    const mappedDifficulty = mapDifficultyToBackend(difficulty);
+
+    try {
+      let loadedQuestions: InterviewQuestion[] = [];
+      let createdId: string | null = null;
+
+      try {
+        const created = await interviewApi.createSession({
+          title: `${effectiveRole} AI Mock Simulation`,
+          role: effectiveRole,
+          type: mappedType,
+          difficulty: mappedDifficulty,
+          durationMinutes: questionCount * 6,
+          questionCount,
+        });
+        createdId = created?.id || (created as any)?._id || null;
+        setBackendSessionId(createdId);
+
+        let rawQs: any[] = created?.questionIds || [];
+        const hasText = rawQs.some((q) => typeof q === 'object' && q && (q.text || q.questionText));
+        if (!hasText && createdId) {
+          const full = await interviewApi.getSession(createdId).catch(() => null);
+          if (full?.questionIds?.length) rawQs = full.questionIds;
+        }
+        loadedQuestions = rawQs
+          .filter((q) => typeof q === 'object' && q && (q.text || q.questionText))
+          .map((q, idx) => ({
+            id: q.id || q._id || `q-${idx + 1}`,
+            text: q.text || q.questionText,
+            type: q.type || mappedType,
+            difficulty: q.difficulty || mappedDifficulty,
+            role: q.role || effectiveRole,
+            topic: q.topic || 'Engineering',
+            hints: q.hints || [],
+            expectedPoints: q.expectedPoints || [],
+          }));
+      } catch (err: any) {
+        console.warn('Session creation fallback notice:', err?.message);
+      }
+
+      if (loadedQuestions.length === 0) {
+        const dbQs = await questionsApi
+          .listQuestions({ role: effectiveRole, difficulty: mappedDifficulty })
+          .catch(() => []);
+        if (dbQs.length > 0) {
+          loadedQuestions = dbQs.slice(0, questionCount);
+        } else {
+          const allDb = await questionsApi.listQuestions().catch(() => []);
+          loadedQuestions = allDb.slice(0, questionCount);
+        }
+      }
+
+      if (loadedQuestions.length === 0) {
+        toast.error('No interview questions could be loaded from the backend question bank.');
+        return;
+      }
+
+      setQuestions(loadedQuestions.slice(0, questionCount));
+      setCurrentIdx(0);
+      setEvaluatedTurns([]);
+      setTypedAnswer('');
+      setSpeechTranscript('');
+      setActiveFollowUpText(null);
+      setQuestionStartMs(Date.now());
+
+      await startMedia();
+      setPhase('live');
+
+      setTimeout(() => {
+        if (loadedQuestions[0]) {
+          readCurrentPrompt(loadedQuestions[0].text);
+        }
+      }, 600);
+    } catch (err: any) {
+      toast.error(err?.message || 'Unable to start mock interview session.');
+    } finally {
+      setIsStarting(false);
+    }
   };
 
   const toggleMicListening = () => {
@@ -190,7 +213,7 @@ export default function AIMockInterviewPage() {
     }
 
     if (!isSpeechRecognitionSupported()) {
-      toast.error('Voice dictation is not supported on this browser. You can type your answer.');
+      toast.error('Voice dictation is not supported in this browser. Please type your answer below.');
       return;
     }
 
@@ -201,83 +224,138 @@ export default function AIMockInterviewPage() {
           setTypedAnswer((prev) => (prev ? `${prev} ${chunk}` : chunk));
         }
       },
-      (err) => {
-        console.warn('Speech error:', err);
-        setIsMicListening(false);
-      },
+      () => setIsMicListening(false),
       langPreference
     );
 
     rec.start();
     recognizerRef.current = rec;
     setIsMicListening(true);
-    toast.success('Listening to spoken answer...');
+    toast.success('Listening for spoken answer...');
   };
 
-  const handleNextStep = () => {
+  const concludeMockSession = async () => {
+    stopSpeaking();
+    stopMedia();
+    recognizerRef.current?.stop();
+    if (backendSessionId) {
+      await interviewApi.finishSession(backendSessionId).catch(() => {});
+    }
+    setPhase('results');
+  };
+
+  const handleNextStep = async () => {
     const q = questions[currentIdx];
     if (!q) return;
 
-    const answerContent = typedAnswer.trim() || speechTranscript.trim() || 'Spoken answer submitted.';
-    setAnswers((prev) => ({ ...prev, [q.id]: answerContent }));
-    setTypedAnswer('');
-    setSpeechTranscript('');
-
-    // Check follow-up
-    if (!followUpDone[q.id]) {
-      setFollowUpDone((prev) => ({ ...prev, [q.id]: true }));
-      const followUp = q.followUp[langPreference] || q.followUp.en;
-      setActiveFollowUpText(followUp);
-      readCurrentPrompt(`Follow-up: ${followUp}`);
-      toast('Follow-up question generated', { icon: '💡' });
+    const answerContent = (typedAnswer.trim() || speechTranscript.trim()).trim();
+    if (answerContent.length < 5) {
+      toast.error('Please speak or type your answer before submitting.');
       return;
     }
 
-    // Next question or end
-    setActiveFollowUpText(null);
-    if (currentIdx + 1 < questions.length) {
-      setCurrentIdx((prev) => prev + 1);
-      const nextQ = questions[currentIdx + 1];
-      setTimeout(() => {
-        readCurrentPrompt(nextQ.text[langPreference] || nextQ.text.en);
-      }, 500);
-    } else {
-      stopSpeaking();
-      stopMedia();
-      recognizerRef.current?.stop();
-      setPhase('results');
+    stopSpeaking();
+    recognizerRef.current?.stop();
+    setIsMicListening(false);
+    setIsEvaluating(true);
+
+    const timeSpent = Math.max(5, Math.round((Date.now() - questionStartMs) / 1000));
+    const promptAsked = activeFollowUpText || q.text;
+
+    try {
+      if (backendSessionId) {
+        await interviewApi
+          .saveResponse(backendSessionId, {
+            questionId: q.id,
+            answer: answerContent,
+            timeSpent,
+          })
+          .catch(() => {});
+      }
+
+      const evalRes: ConversationalChatResponse | null = await avatarApi
+        .processCandidateAnswer({
+          candidateAnswer: answerContent,
+          currentQuestion: promptAsked,
+          targetRole: effectiveRole,
+          difficulty: mapDifficultyToBackend(difficulty),
+          language: langPreference,
+          interviewSessionId: backendSessionId || undefined,
+          questionId: q.id,
+          interviewerName: activePersona.name,
+          interviewerRole: activePersona.role,
+          interviewerStyle: activePersona.style,
+        })
+        .catch(() => null);
+
+      setEvaluatedTurns((prev) => [
+        ...prev,
+        {
+          questionId: q.id,
+          questionText: promptAsked,
+          candidateAnswer: answerContent,
+          score: evalRes?.score ?? 0,
+          strengths: evalRes?.evaluation?.strengths || [],
+          improvements: evalRes?.evaluation?.improvements || [],
+        },
+      ]);
+
+      setTypedAnswer('');
+      setSpeechTranscript('');
+      setQuestionStartMs(Date.now());
+
+      if (!activeFollowUpText && evalRes?.followUpQuestion) {
+        setActiveFollowUpText(evalRes.followUpQuestion);
+        readCurrentPrompt(evalRes.interviewerSpokenReply || evalRes.followUpQuestion);
+        return;
+      }
+
+      setActiveFollowUpText(null);
+      if (currentIdx + 1 < questions.length) {
+        const nextIdx = currentIdx + 1;
+        setCurrentIdx(nextIdx);
+        const nextQ = questions[nextIdx];
+        setTimeout(() => {
+          if (nextQ) readCurrentPrompt(nextQ.text);
+        }, 400);
+      } else {
+        await concludeMockSession();
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to evaluate answer.');
+    } finally {
+      setIsEvaluating(false);
     }
   };
 
   const activeQuestion = questions[currentIdx];
-  const effectiveRole = customRole.trim() || role;
+  const validScoredTurns = evaluatedTurns.filter((t) => t.score > 0);
+  const averageMockScore =
+    validScoredTurns.length > 0
+      ? Math.round(validScoredTurns.reduce((sum, t) => sum + t.score, 0) / validScoredTurns.length)
+      : null;
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="space-y-6 pb-12 font-sans text-[#1D1D1D]">
       {/* ── STAGE 1: CONFIGURATION ── */}
       {phase === 'config' && (
         <div className="max-w-4xl mx-auto space-y-6">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="p-2 rounded-xl bg-accent-50 dark:bg-accent-900/30 text-accent-600 dark:text-accent-400">
-                <Sparkles size={22} />
-              </span>
-              <div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white tracking-tight">
-                  AI Mock Interview
-                </h1>
-                <p className="text-surface-500 text-xs sm:text-sm mt-0.5">
-                  General simulated interview drills with dynamic questioning, voice recognition, and rubric evaluation.
-                </p>
-              </div>
-            </div>
+            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] px-2.5 py-0.5 rounded-md bg-accent-50 text-accent-700 border border-accent-200">
+              Practice Simulation
+            </span>
+            <h1 className="font-serif text-2xl sm:text-3xl font-medium text-[#1D1D1D] mt-1 tracking-tight">
+              AI Mock Interview
+            </h1>
+            <p className="text-[#6B6B6B] text-sm mt-1">
+              Curated role-specific drills connected to the backend evaluation engine with optional speech dictation.
+            </p>
           </div>
 
-          <div className="bg-white dark:bg-navy-900 p-6 rounded-2xl border border-surface-200 dark:border-navy-700 shadow-xs space-y-5">
-            {/* 1. Job Role Selection */}
+          <Card padding="lg" className="space-y-5">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-surface-500 mb-2">
-                1. Select Target Job Role
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B6B6B] mb-2">
+                1. Target Job Role
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {[
@@ -292,10 +370,10 @@ export default function AIMockInterviewPage() {
                     key={r}
                     type="button"
                     onClick={() => setRole(r)}
-                    className={`p-3 rounded-xl border text-left text-xs font-semibold transition-all ${
+                    className={`p-3 rounded-xl border text-left text-xs font-semibold transition-all cursor-pointer ${
                       role === r
-                        ? 'border-accent-600 bg-accent-50 dark:bg-accent-900/30 text-accent-700 dark:text-accent-300 ring-1 ring-accent-600'
-                        : 'border-surface-200 dark:border-navy-700 hover:border-surface-300 text-navy-800 dark:text-surface-200'
+                        ? 'border-accent-600 bg-accent-50 text-accent-700'
+                        : 'border-[#E5E5E5] hover:border-[#D4D4D4] text-[#1D1D1D] bg-[#F7F6F2]'
                     }`}
                   >
                     {r}
@@ -308,22 +386,21 @@ export default function AIMockInterviewPage() {
                   type="text"
                   value={customRole}
                   onChange={(e) => setCustomRole(e.target.value)}
-                  placeholder="Enter custom role title (e.g. iOS Engineer, DevOps Specialist)..."
-                  className="w-full mt-2.5 px-3.5 py-2 text-xs rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-800 text-navy-900 dark:text-white"
+                  placeholder="Enter custom role title (e.g. Cloud Engineer)..."
+                  className="w-full mt-2.5 px-3.5 py-2 text-xs rounded-xl border border-[#D4D4D4] bg-white text-[#1D1D1D]"
                 />
               )}
             </div>
 
-            {/* 2. Type & Difficulty & Language */}
-            <div className="grid sm:grid-cols-3 gap-4">
+            <div className="grid sm:grid-cols-4 gap-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-surface-500 mb-2">
-                  2. Interview Type
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B6B6B] mb-2">
+                  2. Type
                 </label>
                 <select
                   value={interviewType}
                   onChange={(e) => setInterviewType(e.target.value as any)}
-                  className="w-full px-3 py-2 rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-800 text-navy-900 dark:text-white text-xs font-medium focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl border border-[#D4D4D4] bg-white text-[#1D1D1D] text-xs font-medium focus:outline-none"
                 >
                   <option value="Mixed">Mixed (Technical & HR)</option>
                   <option value="Technical">Technical Only</option>
@@ -333,28 +410,42 @@ export default function AIMockInterviewPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-surface-500 mb-2">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B6B6B] mb-2">
                   3. Difficulty
                 </label>
                 <select
                   value={difficulty}
                   onChange={(e) => setDifficulty(e.target.value as any)}
-                  className="w-full px-3 py-2 rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-800 text-navy-900 dark:text-white text-xs font-medium focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl border border-[#D4D4D4] bg-white text-[#1D1D1D] text-xs font-medium focus:outline-none"
                 >
-                  <option value="Beginner">Beginner (Junior Level)</option>
-                  <option value="Intermediate">Intermediate (Mid Level)</option>
-                  <option value="Advanced">Advanced (Senior Level)</option>
+                  <option value="Beginner">Easy / Junior</option>
+                  <option value="Intermediate">Medium / Mid-Level</option>
+                  <option value="Advanced">Hard / Senior</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-surface-500 mb-2">
-                  4. Language Preference
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B6B6B] mb-2">
+                  4. Questions
+                </label>
+                <select
+                  value={questionCount}
+                  onChange={(e) => setQuestionCount(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-xl border border-[#D4D4D4] bg-white text-[#1D1D1D] text-xs font-medium focus:outline-none"
+                >
+                  <option value={3}>3 Questions</option>
+                  <option value={5}>5 Questions</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B6B6B] mb-2">
+                  5. Language
                 </label>
                 <select
                   value={langPreference}
                   onChange={(e) => setLangPreference(e.target.value as VoiceLanguage)}
-                  className="w-full px-3 py-2 rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-800 text-navy-900 dark:text-white text-xs font-medium focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl border border-[#D4D4D4] bg-white text-[#1D1D1D] text-xs font-medium focus:outline-none"
                 >
                   <option value="en">English</option>
                   <option value="ta">Tamil (தமிழ்)</option>
@@ -363,31 +454,47 @@ export default function AIMockInterviewPage() {
               </div>
             </div>
 
+            <div className="pt-2 border-t border-[#E5E5E5]">
+              <InterviewerSelector
+                selectedId={selectedPersonaId}
+                onSelect={(p) => {
+                  setSelectedPersonaId(p.id);
+                  try {
+                    sessionStorage.setItem('apticore_interviewer_persona', p.id);
+                  } catch {}
+                }}
+                title="6. Choose Your Interviewer Profile"
+                subtitle="Select an interviewer portrait for this Practice Simulation session."
+                compact
+              />
+            </div>
+
             <Button
               onClick={handleStart}
+              isLoading={isStarting}
               size="lg"
-              className="w-full shadow-md shadow-accent-600/20"
+              className="w-full"
               rightIcon={<ArrowRight size={16} />}
             >
               Start AI Mock Interview Session
             </Button>
-          </div>
+          </Card>
         </div>
       )}
 
       {/* ── STAGE 2: LIVE MOCK INTERVIEW ── */}
       {phase === 'live' && (
         <div className="max-w-5xl mx-auto space-y-4">
-          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-white dark:bg-navy-900 border border-surface-200 dark:border-navy-700 shadow-xs">
+          <div className="flex items-center justify-between p-4 rounded-2xl bg-white border border-[#E5E5E5]">
             <div className="flex items-center gap-3">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="w-2.5 h-2.5 rounded-full bg-accent-600 animate-pulse" />
               <div>
-                <h3 className="font-bold text-sm text-navy-900 dark:text-white">
-                  Mock Interview — {effectiveRole}
+                <h3 className="font-serif font-medium text-base text-[#1D1D1D]">
+                  Practice Simulation — {effectiveRole}
                 </h3>
-                <p className="text-[11px] text-surface-400">
-                  Question {currentIdx + 1} of {questions.length} • Language:{' '}
-                  {langPreference === 'ta' ? 'Tamil' : langPreference === 'hi' ? 'Hindi' : 'English'}
+                <p className="text-[11px] text-[#6B6B6B]">
+                  Question {currentIdx + 1} of {questions.length} •{' '}
+                  {activeFollowUpText ? 'Follow-up Inquiry' : 'Primary Prompt'}
                 </p>
               </div>
             </div>
@@ -395,38 +502,28 @@ export default function AIMockInterviewPage() {
             <Button
               variant="danger"
               size="sm"
-              onClick={() => {
-                stopSpeaking();
-                stopMedia();
-                recognizerRef.current?.stop();
-                setPhase('results');
-              }}
+              onClick={concludeMockSession}
               leftIcon={<PhoneOff size={14} />}
             >
               End Session
             </Button>
           </div>
 
-          {/* Video Grid */}
-          <div className="grid md:grid-cols-2 gap-4 h-95">
-            {/* Professional AI Evaluator Video Avatar Panel */}
-            <div className="h-full">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:h-96">
+            <div className="h-[360px] md:h-full">
               <AIInterviewerAvatar
                 persona={{
-                  id: 'sarah',
-                  name: 'Sarah Chen',
-                  role: `${effectiveRole} AI Mentor`,
-                  company: 'AptiCore Mock Interview AI',
+                  ...activePersona,
+                  role: `${effectiveRole} • ${activePersona.role}`,
                 }}
                 isSpeaking={isSpeaking}
+                modeLabel="Practice Simulation"
                 onToggleVoice={() => {
                   if (isSpeaking) {
                     stopSpeaking();
                     setIsSpeaking(false);
                   } else {
-                    readCurrentPrompt(
-                      activeFollowUpText || activeQuestion?.text[langPreference] || activeQuestion?.text.en || ''
-                    );
+                    readCurrentPrompt(activeFollowUpText || activeQuestion?.text || '');
                   }
                 }}
                 topic={`${interviewType} • ${difficulty}`}
@@ -434,8 +531,7 @@ export default function AIMockInterviewPage() {
               />
             </div>
 
-            {/* Candidate Webcam */}
-            <div className="rounded-2xl bg-slate-950 border border-slate-800 p-4 relative overflow-hidden flex flex-col justify-between text-white shadow-md">
+            <div className="h-[240px] md:h-full rounded-2xl bg-[#1D1D1D] border border-[#E5E5E5] p-4 relative overflow-hidden flex flex-col justify-between text-white">
               <video
                 ref={videoPreviewRef}
                 autoPlay
@@ -450,9 +546,9 @@ export default function AIMockInterviewPage() {
               />
 
               {!isCameraActive && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-500">
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-[#929292]">
                   <User size={36} />
-                  <p className="text-xs mt-1">Camera preview paused</p>
+                  <p className="text-xs mt-1">Camera preview off</p>
                 </div>
               )}
 
@@ -461,36 +557,32 @@ export default function AIMockInterviewPage() {
               </div>
 
               <div className="z-10 p-3 rounded-xl bg-black/70 border border-white/10 text-xs">
-                <p className="text-[10px] uppercase font-bold text-slate-400 mb-0.5">
+                <p className="text-[10px] uppercase font-bold text-[#929292] mb-0.5">
                   Voice Transcription:
                 </p>
-                <p className="text-slate-100 italic line-clamp-2">
-                  {speechTranscript || typedAnswer || 'Click "Speak Answer" to transcribe via mic...'}
+                <p className="text-[#F1F0EC] italic line-clamp-2">
+                  {speechTranscript || typedAnswer || 'Click "Speak Answer" or type below...'}
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Interaction & Answers */}
-          <div className="bg-white dark:bg-navy-900 rounded-2xl border border-surface-200 dark:border-navy-700 p-5 space-y-4 shadow-xs">
+          <Card padding="md" className="space-y-4">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-accent-600">
-                  {activeQuestion?.type} Question
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-accent-700">
+                  {activeFollowUpText ? 'Follow-up Question' : `${activeQuestion?.type || 'Technical'} Question`}
                 </span>
-                <h3 className="text-base sm:text-lg font-bold text-navy-900 dark:text-white mt-0.5">
-                  {activeFollowUpText || activeQuestion?.text[langPreference] || activeQuestion?.text.en}
+                <h3 className="font-serif text-lg font-medium text-[#1D1D1D] mt-0.5">
+                  {activeFollowUpText || activeQuestion?.text}
                 </h3>
               </div>
 
               <button
-                onClick={() =>
-                  readCurrentPrompt(
-                    activeFollowUpText || activeQuestion?.text[langPreference] || activeQuestion?.text.en || ''
-                  )
-                }
-                className="p-2 rounded-xl text-surface-500 hover:text-accent-600 hover:bg-surface-100 dark:hover:bg-navy-800 transition-colors shrink-0"
-                title="Read aloud"
+                type="button"
+                onClick={() => readCurrentPrompt(activeFollowUpText || activeQuestion?.text || '')}
+                className="p-2 rounded-xl text-[#6B6B6B] hover:text-accent-700 hover:bg-[#F7F6F2] transition-colors shrink-0"
+                title="Read question aloud"
               >
                 <Volume2 size={18} />
               </button>
@@ -499,7 +591,7 @@ export default function AIMockInterviewPage() {
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Button
-                  variant={isMicListening ? 'danger' : 'primary'}
+                  variant={isMicListening ? 'danger' : 'outline'}
                   size="sm"
                   onClick={toggleMicListening}
                   leftIcon={isMicListening ? <MicOff size={14} /> : <Mic size={14} />}
@@ -507,11 +599,7 @@ export default function AIMockInterviewPage() {
                   {isMicListening ? 'Stop Listening' : 'Speak Answer'}
                 </Button>
 
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={toggleCamera}
-                >
+                <Button variant="outline" size="sm" onClick={toggleCamera}>
                   {isCameraActive ? 'Disable Cam' : 'Enable Cam'}
                 </Button>
               </div>
@@ -520,86 +608,125 @@ export default function AIMockInterviewPage() {
                 rows={3}
                 value={typedAnswer}
                 onChange={(e) => setTypedAnswer(e.target.value)}
-                placeholder="Or type your structured answer here..."
-                className="w-full px-3.5 py-2.5 rounded-xl border border-surface-300 dark:border-navy-600 bg-white dark:bg-navy-800 text-navy-900 dark:text-white text-xs sm:text-sm focus:ring-2 focus:ring-accent-500 focus:outline-none"
+                placeholder="Speak via microphone or type your structured response here..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] bg-[#F7F6F2] focus:bg-white text-[#1D1D1D] text-xs sm:text-sm focus:ring-2 focus:ring-accent-600/20 focus:border-accent-600 focus:outline-none"
               />
             </div>
 
             <div className="flex justify-end">
-              <Button onClick={handleNextStep} size="md" rightIcon={<ChevronRight size={16} />}>
+              <Button
+                onClick={handleNextStep}
+                isLoading={isEvaluating}
+                size="md"
+                rightIcon={<ChevronRight size={16} />}
+              >
                 {activeFollowUpText
                   ? 'Submit Follow-Up'
                   : currentIdx + 1 === questions.length
-                  ? 'Complete Mock Interview'
-                  : 'Submit & Proceed'}
+                  ? 'Submit & Finish'
+                  : 'Submit & Evaluate'}
               </Button>
             </div>
-          </div>
+          </Card>
         </div>
       )}
 
-      {/* ── STAGE 3: RESULTS ── */}
+      {/* ── STAGE 3: GENUINE RESULTS ── */}
       {phase === 'results' && (
         <div className="max-w-4xl mx-auto space-y-6">
           <div className="text-center space-y-2">
-            <div className="w-16 h-16 rounded-2xl bg-accent-50 dark:bg-accent-900/30 text-accent-600 flex items-center justify-center mx-auto shadow-xs">
-              <Award size={36} />
+            <div className="w-14 h-14 rounded-2xl bg-accent-50 border border-accent-200 text-accent-700 flex items-center justify-center mx-auto">
+              <Award size={28} />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white">
-              Mock Interview Assessment
+            <h1 className="font-serif text-2xl sm:text-3xl font-medium text-[#1D1D1D]">
+              Mock Interview Summary
             </h1>
-            <p className="text-xs sm:text-sm text-surface-500">
-              Evaluated for: {effectiveRole} ({interviewType})
+            <p className="text-xs sm:text-sm text-[#6B6B6B]">
+              Role: {effectiveRole} • Format: {interviewType}
             </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            {[
-              { label: 'Technical Correctness', score: '82%' },
-              { label: 'Question Relevance', score: '89%' },
-              { label: 'Answer Structure', score: '78%' },
-              { label: 'Communication Flow', score: '86%' },
-            ].map((m) => (
-              <Card key={m.label} padding="md" className="text-center">
-                <p className="text-xs text-surface-500">{m.label}</p>
-                <p className="text-2xl font-bold text-accent-600 mt-1">{m.score}</p>
-              </Card>
-            ))}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Card padding="md" className="text-center">
+              <p className="text-xs text-[#6B6B6B]">Evaluated Turns</p>
+              <p className="font-serif text-2xl font-medium text-[#1D1D1D] mt-1">
+                {evaluatedTurns.length}
+              </p>
+            </Card>
+            <Card padding="md" className="text-center">
+              <p className="text-xs text-[#6B6B6B]">Average Turn Score</p>
+              <p className="font-serif text-2xl font-medium text-accent-700 mt-1">
+                {averageMockScore !== null ? `${averageMockScore}%` : 'No answers scored'}
+              </p>
+            </Card>
+            <Card padding="md" className="text-center">
+              <p className="text-xs text-[#6B6B6B]">Persistence</p>
+              <p className="font-serif text-xl font-medium text-[#1D1D1D] mt-1">
+                {backendSessionId ? 'Saved to History' : 'Local Session'}
+              </p>
+            </Card>
           </div>
 
-          <div className="bg-white dark:bg-navy-900 rounded-2xl border border-surface-200 dark:border-navy-700 p-6 space-y-4 shadow-xs">
-            <h3 className="font-bold text-base text-navy-900 dark:text-white">
-              Questions & Model Solutions
+          <Card padding="lg" className="space-y-4">
+            <h3 className="font-serif font-medium text-base text-[#1D1D1D]">
+              Submitted Answers & Evaluations
             </h3>
-            {questions.map((q, idx) => (
-              <div
-                key={q.id}
-                className="p-4 rounded-xl border border-surface-200 dark:border-navy-700 space-y-2 bg-surface-50/50 dark:bg-navy-800/40"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-accent-600">Question {idx + 1}</span>
-                  <Badge variant="accent" size="sm">{q.type}</Badge>
-                </div>
-                <p className="font-semibold text-xs sm:text-sm text-navy-900 dark:text-white">
-                  {q.text[langPreference] || q.text.en}
-                </p>
-                <div className="p-3 rounded-lg bg-white dark:bg-navy-800 border border-surface-200 dark:border-navy-700 text-xs">
-                  <p className="font-semibold text-emerald-600 mb-0.5">Model Answer Reference:</p>
-                  <p className="text-surface-600 dark:text-surface-300 leading-relaxed">
-                    {q.suggestedAnswer}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
 
-          <div className="flex justify-between">
+            {evaluatedTurns.length === 0 ? (
+              <div className="p-6 text-center rounded-xl border border-dashed border-[#D4D4D4] bg-[#F7F6F2] text-xs text-[#6B6B6B] space-y-2">
+                <AlertCircle size={24} className="mx-auto text-[#929292]" />
+                <p>No answers were submitted before ending this session.</p>
+              </div>
+            ) : (
+              evaluatedTurns.map((turn, idx) => (
+                <div
+                  key={`${turn.questionId}-${idx}`}
+                  className="p-4 rounded-xl border border-[#E5E5E5] bg-[#F7F6F2] space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-accent-700">Turn {idx + 1}</span>
+                    {turn.score > 0 && (
+                      <Badge variant={turn.score >= 70 ? 'success' : 'warning'} size="sm">
+                        {turn.score}/100
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="font-semibold text-sm text-[#1D1D1D]">{turn.questionText}</p>
+                  <p className="text-xs text-[#6B6B6B] italic bg-white p-3 rounded-lg border border-[#E5E5E5]">
+                    "{turn.candidateAnswer}"
+                  </p>
+                  {turn.strengths.length > 0 && (
+                    <div className="text-xs space-y-1">
+                      {turn.strengths.map((s, sIdx) => (
+                        <div key={sIdx} className="flex items-start gap-1.5 text-[#1D1D1D]">
+                          <CheckCircle2 size={13} className="text-accent-600 shrink-0 mt-0.5" />
+                          <span>{s}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </Card>
+
+          <div className="flex flex-wrap justify-between gap-3">
             <Button variant="outline" onClick={() => navigate('/dashboard')}>
               Dashboard
             </Button>
-            <Button onClick={() => setPhase('config')} rightIcon={<RotateCcw size={14} />}>
-              Take Another Mock
-            </Button>
+            <div className="flex gap-2">
+              {backendSessionId && (
+                <Button
+                  variant="outline"
+                  onClick={() => navigate(`/interview/feedback/${backendSessionId}`)}
+                >
+                  View Saved Report
+                </Button>
+              )}
+              <Button onClick={() => setPhase('config')} rightIcon={<RotateCcw size={14} />}>
+                Take Another Mock
+              </Button>
+            </div>
           </div>
         </div>
       )}

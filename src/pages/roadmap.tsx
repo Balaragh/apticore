@@ -8,33 +8,48 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ProgressBar } from '@/components/ui/progress-bar';
-import { DEMO_ROADMAP } from '@/lib/mock-data';
+import { CURRICULUM_ROADMAP } from '@/lib/roadmap-data';
+import { analyticsApi } from '@/services/interview.api';
 import { useLanguage } from '@/contexts/language-context';
 import type { RoadmapNode } from '@/types';
 import toast from 'react-hot-toast';
-
-const STORAGE_KEY = 'apticore_learning_roadmap';
 
 export default function RoadmapPage() {
   const navigate = useNavigate();
   const { t } = useLanguage();
 
-  const [nodes, setNodes] = useState<RoadmapNode[]>(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {}
-    }
-    return DEMO_ROADMAP;
-  });
-
+  const [nodes, setNodes] = useState<RoadmapNode[]>(CURRICULUM_ROADMAP);
+  const [loadingProgress, setLoadingProgress] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [selectedNode, setSelectedNode] = useState<RoadmapNode>(nodes[2] || nodes[0]);
+  const [selectedNode, setSelectedNode] = useState<RoadmapNode>(CURRICULUM_ROADMAP[0]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(nodes));
-  }, [nodes]);
+    let isMounted = true;
+    async function loadSavedRoadmap() {
+      try {
+        const progress = await analyticsApi.getProgress();
+        if (!isMounted || !progress?.learningRoadmap?.length) return;
+
+        const savedStatusMap = new Map(
+          progress.learningRoadmap.map((r) => [r.id, r.status])
+        );
+        const merged = CURRICULUM_ROADMAP.map((base) => ({
+          ...base,
+          status: savedStatusMap.get(base.id) || base.status,
+        }));
+        setNodes(merged);
+        setSelectedNode((prev) => merged.find((m) => m.id === prev.id) || merged[0]);
+      } catch {
+        // Use clean curriculum defaults if backend progress is fresh
+      } finally {
+        if (isMounted) setLoadingProgress(false);
+      }
+    }
+    loadSavedRoadmap();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const categories = ['all', 'Fundamentals', 'Frontend', 'Backend', 'Architecture', 'Quality'];
 
@@ -46,27 +61,50 @@ export default function RoadmapPage() {
   const progressPercent = Math.round((completedCount / nodes.length) * 100);
   const totalHours = nodes.reduce((acc, curr) => acc + curr.estimatedHours, 0);
 
-  const toggleNodeStatus = (nodeId: string) => {
-    setNodes((prev) =>
-      prev.map((n) => {
+  const toggleNodeStatus = async (nodeId: string) => {
+    let updatedList: RoadmapNode[] = [];
+    let updatedTitle = '';
+    let updatedStatusLabel = '';
+
+    setNodes((prev) => {
+      updatedList = prev.map((n) => {
         if (n.id === nodeId) {
-          const nextStatus =
+          const nextStatus: RoadmapNode['status'] =
             n.status === 'completed'
               ? 'in-progress'
               : n.status === 'in-progress'
               ? 'completed'
               : n.status === 'available'
               ? 'in-progress'
-              : 'locked';
-
-          toast.success(`Updated status for "${n.title}" to ${nextStatus}`);
-          const updated = { ...n, status: nextStatus as RoadmapNode['status'] };
+              : 'in-progress';
+          updatedTitle = n.title;
+          updatedStatusLabel = nextStatus;
+          const updated = { ...n, status: nextStatus };
           if (selectedNode.id === nodeId) setSelectedNode(updated);
           return updated;
         }
         return n;
-      })
-    );
+      });
+      return updatedList;
+    });
+
+    try {
+      await analyticsApi.updateProgress({
+        learningRoadmap: updatedList.map((n) => ({
+          id: n.id,
+          title: n.title,
+          description: n.description,
+          status: n.status,
+          category: n.category,
+          estimatedHours: n.estimatedHours,
+        })),
+      });
+      if (updatedTitle) {
+        toast.success(`Saved "${updatedTitle}" as ${updatedStatusLabel}`);
+      }
+    } catch {
+      toast.error('Failed to save milestone progress to your account.');
+    }
   };
 
   const getStatusIcon = (status: RoadmapNode['status']) => {
@@ -76,9 +114,9 @@ export default function RoadmapPage() {
       case 'in-progress':
         return <Play size={16} className="text-accent-600 fill-accent-600" />;
       case 'available':
-        return <BookOpen size={16} className="text-[#64748B]" />;
+        return <BookOpen size={16} className="text-[#6B6B6B]" />;
       case 'locked':
-        return <Lock size={16} className="text-[#94A3B8]" />;
+        return <Lock size={16} className="text-[#929292]" />;
     }
   };
 
@@ -96,60 +134,62 @@ export default function RoadmapPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 pb-12 font-sans text-[#172033]">
+    <div className="max-w-6xl mx-auto space-y-6 pb-12 font-sans text-[#1D1D1D]">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-accent-600/10 text-accent-600 border border-accent-600/20">
-              Personalized Syllabus
+            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] px-2.5 py-0.5 rounded-md bg-accent-50 text-accent-700 border border-accent-200">
+              Study Curriculum
             </span>
-            <span className="text-xs text-[#64748B]">Updated for 2026 Hiring Standards</span>
+            <span className="text-xs text-[#6B6B6B]">
+              {loadingProgress ? 'Syncing progress...' : 'Progress synced to your account'}
+            </span>
           </div>
-          <h1 className="text-2xl font-bold text-[#172033] flex items-center gap-2 mt-1">
-            <Route className="text-accent-600" size={26} />
+          <h1 className="font-serif text-2xl sm:text-3xl font-medium text-[#1D1D1D] flex items-center gap-2 mt-1 tracking-tight">
+            <Route className="text-accent-600" size={24} />
             {t('roadmap.title', 'Learning & Prep Roadmap')}
           </h1>
-          <p className="text-[#64748B] text-sm mt-0.5">
-            {t('roadmap.subtitle', 'Step-by-step milestone curriculum from fundamental computer science concepts to corporate placement success.')}
+          <p className="text-[#6B6B6B] text-sm mt-0.5">
+            {t('roadmap.subtitle', 'Step-by-step milestone curriculum from computer science foundations to engineering interview readiness.')}
           </p>
         </div>
 
         <Button
           size="sm"
-          leftIcon={<Sparkles size={16} />}
+          leftIcon={<Sparkles size={15} />}
           onClick={() => navigate('/interview/setup')}
-          className="bg-accent-600 hover:bg-accent-700 text-white text-xs"
+          className="text-xs self-start"
         >
-          Mock Interview for Active Node
+          Practice Active Topic
         </Button>
       </div>
 
       {/* Progress Metric Card */}
-      <Card padding="lg" className="bg-white border-[#E2E8F0] shadow-xs">
+      <Card padding="lg">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-center">
           <div className="md:col-span-3 space-y-2">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-bold text-base text-[#172033]">
-                  Curriculum Mastery: {progressPercent}%
+                <h3 className="font-serif font-medium text-base text-[#1D1D1D]">
+                  {completedCount > 0 ? `Curriculum Progress: ${progressPercent}%` : 'Start learning to track your progress.'}
                 </h3>
-                <p className="text-xs text-[#64748B]">
-                  {completedCount} of {nodes.length} core learning milestones completed • ~{totalHours} total hours of structured preparation
+                <p className="text-xs text-[#6B6B6B]">
+                  {completedCount} of {nodes.length} learning milestones completed • ~{totalHours} estimated study hours
                 </p>
               </div>
-              <span className="text-sm font-bold text-accent-600">
-                {completedCount}/{nodes.length} Milestones
+              <span className="text-sm font-semibold text-accent-700">
+                {completedCount}/{nodes.length}
               </span>
             </div>
             <ProgressBar value={progressPercent} variant="accent" size="md" />
           </div>
 
           <div className="md:col-span-1 flex items-center justify-end">
-            <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] text-center w-full shadow-xs">
-              <Award className="mx-auto text-warning-600 mb-1" size={24} />
-              <p className="text-xs font-bold text-[#172033]">Next Milestone</p>
-              <p className="text-[10px] text-[#64748B]">Fullstack Ready Certification</p>
+            <div className="p-3.5 rounded-xl bg-[#F7F6F2] border border-[#E5E5E5] text-center w-full">
+              <Award className="mx-auto text-accent-600 mb-1" size={22} />
+              <p className="text-xs font-semibold text-[#1D1D1D]">Active Milestone</p>
+              <p className="text-[11px] text-[#6B6B6B] truncate">{selectedNode.title}</p>
             </div>
           </div>
         </div>
@@ -157,7 +197,7 @@ export default function RoadmapPage() {
 
       {/* Category Filter */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs text-[#64748B] font-medium mr-1 flex items-center gap-1">
+        <span className="text-xs text-[#6B6B6B] font-medium mr-1 flex items-center gap-1">
           <Filter size={14} /> Filter Track:
         </span>
         {categories.map((cat) => (
@@ -167,7 +207,7 @@ export default function RoadmapPage() {
             className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors ${
               selectedCategory === cat
                 ? 'bg-accent-600 text-white shadow-xs'
-                : 'bg-white border border-[#E2E8F0] text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#172033]'
+                : 'bg-white border border-[#E5E5E5] text-[#6B6B6B] hover:bg-[#F7F6F2] hover:text-[#1D1D1D]'
             }`}
           >
             {cat === 'all' ? 'All Modules' : cat}
@@ -190,28 +230,28 @@ export default function RoadmapPage() {
                 className={`cursor-pointer transition-all border ${
                   isSelected
                     ? 'border-accent-600 ring-2 ring-accent-600/20 bg-accent-600/5'
-                    : 'border-[#E2E8F0] hover:border-[#CBD5E1] bg-white'
+                    : 'border-[#E5E5E5] hover:border-[#D4D4D4] bg-white'
                 } shadow-xs`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3">
                     {/* Step Icon */}
-                    <div className="p-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] shrink-0 mt-0.5">
+                    <div className="p-2 rounded-xl bg-[#F7F6F2] border border-[#E5E5E5] shrink-0 mt-0.5">
                       {getStatusIcon(node.status)}
                     </div>
 
                     <div>
                       <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-sm text-[#172033]">
+                        <h4 className="font-bold text-sm text-[#1D1D1D]">
                           {node.title}
                         </h4>
                         {getStatusBadge(node.status)}
                       </div>
-                      <p className="text-xs text-[#64748B] mt-1 line-clamp-2">
+                      <p className="text-xs text-[#6B6B6B] mt-1 line-clamp-2">
                         {node.description}
                       </p>
 
-                      <div className="flex items-center gap-3 mt-2 text-[11px] text-[#64748B]">
+                      <div className="flex items-center gap-3 mt-2 text-[11px] text-[#6B6B6B]">
                         <span className="flex items-center gap-1">
                           <Clock size={12} /> {node.estimatedHours} hrs
                         </span>
@@ -223,7 +263,7 @@ export default function RoadmapPage() {
                     </div>
                   </div>
 
-                  <ChevronRight size={18} className="text-[#64748B] shrink-0 self-center" />
+                  <ChevronRight size={18} className="text-[#6B6B6B] shrink-0 self-center" />
                 </div>
               </Card>
             );
@@ -233,32 +273,32 @@ export default function RoadmapPage() {
         {/* Right Column: Active Node Details & Resources (5 cols) */}
         <div className="lg:col-span-5">
           <div className="sticky top-20">
-            <Card padding="lg" className="space-y-5 bg-white border-[#E2E8F0] shadow-xs">
+            <Card padding="lg" className="space-y-5 bg-white border-[#E5E5E5] shadow-xs">
               {/* Node Header */}
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <Badge variant="accent" size="sm">{selectedNode.category}</Badge>
                   {getStatusBadge(selectedNode.status)}
                 </div>
-                <h3 className="text-lg font-bold text-[#172033]">
+                <h3 className="text-lg font-bold text-[#1D1D1D]">
                   {selectedNode.title}
                 </h3>
-                <p className="text-xs text-[#64748B] mt-1 leading-relaxed">
+                <p className="text-xs text-[#6B6B6B] mt-1 leading-relaxed">
                   {selectedNode.description}
                 </p>
-                <div className="flex items-center gap-2 mt-3 text-xs text-[#64748B] font-medium">
+                <div className="flex items-center gap-2 mt-3 text-xs text-[#6B6B6B] font-medium">
                   <Clock size={14} className="text-accent-600" />
                   <span>Estimated commitment: {selectedNode.estimatedHours} hours</span>
                 </div>
               </div>
 
               {/* Status Toggle Action */}
-              <div className="pt-3 border-t border-[#E2E8F0]">
+              <div className="pt-3 border-t border-[#E5E5E5]">
                 <Button
                   size="sm"
                   className={`w-full ${
                     selectedNode.status === 'completed'
-                      ? 'bg-white border-[#E2E8F0] text-[#172033] hover:bg-[#F8FAFC]'
+                      ? 'bg-white border-[#E5E5E5] text-[#1D1D1D] hover:bg-[#F7F6F2]'
                       : 'bg-accent-600 hover:bg-accent-700 text-white'
                   }`}
                   variant={selectedNode.status === 'completed' ? 'outline' : 'primary'}
@@ -274,8 +314,8 @@ export default function RoadmapPage() {
               </div>
 
               {/* Curated Resources */}
-              <div className="pt-3 border-t border-[#E2E8F0]">
-                <h4 className="text-xs font-bold text-[#172033] uppercase tracking-wider mb-2.5">
+              <div className="pt-3 border-t border-[#E5E5E5]">
+                <h4 className="text-xs font-bold text-[#1D1D1D] uppercase tracking-wider mb-2.5">
                   Curated Study Resources
                 </h4>
                 <div className="space-y-2">
@@ -287,15 +327,15 @@ export default function RoadmapPage() {
                         e.preventDefault();
                         toast.success(`Opening resource: ${res.title}`);
                       }}
-                      className="p-2.5 rounded-xl border border-[#E2E8F0] hover:border-accent-600 bg-[#F8FAFC] flex items-center justify-between text-xs transition-colors group"
+                      className="p-2.5 rounded-xl border border-[#E5E5E5] hover:border-accent-600 bg-[#F7F6F2] flex items-center justify-between text-xs transition-colors group"
                     >
                       <div className="flex items-center gap-2">
                         <BookOpen size={14} className="text-accent-600 shrink-0" />
-                        <span className="font-medium text-[#172033] group-hover:text-accent-600 line-clamp-1">
+                        <span className="font-medium text-[#1D1D1D] group-hover:text-accent-600 line-clamp-1">
                           {res.title}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1 text-[10px] text-[#64748B] uppercase font-semibold shrink-0">
+                      <div className="flex items-center gap-1 text-[10px] text-[#6B6B6B] uppercase font-semibold shrink-0">
                         <span>{res.type}</span>
                         <ExternalLink size={12} />
                       </div>
@@ -309,14 +349,14 @@ export default function RoadmapPage() {
                 <div className="flex items-start gap-2.5">
                   <Sparkles size={16} className="text-accent-600 shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-bold text-[#172033]">Validate Milestone Readiness</p>
-                    <p className="text-[#64748B] text-[11px] mt-0.5">
+                    <p className="font-bold text-[#1D1D1D]">Validate Milestone Readiness</p>
+                    <p className="text-[#6B6B6B] text-[11px] mt-0.5">
                       Ready to test your knowledge? Launch an AI interview session tailored to {selectedNode.title}.
                     </p>
                     <Button
                       size="sm"
                       variant="outline"
-                      className="mt-2.5 text-xs bg-white border-[#E2E8F0] text-[#172033] hover:bg-[#F8FAFC]"
+                      className="mt-2.5 text-xs bg-white border-[#E5E5E5] text-[#1D1D1D] hover:bg-[#F7F6F2]"
                       onClick={() => navigate('/interview/setup')}
                     >
                       Launch Targeted Simulation

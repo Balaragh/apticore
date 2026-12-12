@@ -232,32 +232,31 @@ export function AIAssistantModal({
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: '100%', opacity: 0 }}
             transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-            className="fixed inset-y-0 right-0 w-full sm:w-115 bg-white shadow-2xl z-50 border-l border-[#E2E8F0] flex flex-col font-sans"
+            className="fixed inset-y-0 right-0 w-full sm:w-115 bg-white shadow-2xl z-50 border-l border-[#E5E5E5] flex flex-col font-sans text-[#1D1D1D]"
           >
             {/* Header */}
-            <div className="p-4 sm:p-5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between">
+            <div className="p-4 sm:p-5 border-b border-[#E5E5E5] bg-[#F7F6F2] flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-accent-600 text-white flex items-center justify-center shadow-xs">
-                  <Bot size={22} />
+                <div className="w-10 h-10 rounded-xl bg-[#1D1D1D] text-white flex items-center justify-center shadow-xs">
+                  <Bot size={20} />
                 </div>
                 <div>
-                  <h3 className="font-bold text-sm sm:text-base text-[#172033] flex items-center gap-2">
+                  <h3 className="font-serif font-medium text-sm sm:text-base text-[#1D1D1D] flex items-center gap-2">
                     {t('header.aiAssistant')}
-                    <span className="w-2 h-2 rounded-full bg-success-600 animate-pulse" />
+                    <span className="w-2 h-2 rounded-full bg-[#A5AD91]" />
                   </h3>
-                  <p className="text-[11px] text-[#64748B]">
-                    Warm, friendly mentor in English, தமிழ் & हिन्दी
+                  <p className="text-[11px] text-[#6B6B6B]">
+                    Mentor in English, தமிழ் & हिन्दी
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
-                {/* Reusable Language Selector */}
                 <LanguageSelector variant="segmented" />
 
                 <button
                   onClick={onClose}
-                  className="p-1.5 rounded-lg text-[#64748B] hover:text-[#172033] hover:bg-[#E2E8F0] transition-colors"
+                  className="p-1.5 rounded-lg text-[#6B6B6B] hover:text-[#1D1D1D] hover:bg-[#F1F0EC] transition-colors"
                   aria-label="Close Assistant"
                 >
                   <X size={18} />
@@ -267,8 +266,8 @@ export function AIAssistantModal({
 
             {/* Voice Notice (if TTS is missing for selected language) */}
             {voiceNotice && (
-              <div className="p-2.5 px-4 bg-amber-50 border-b border-amber-200 text-amber-900 text-xs flex items-center gap-2">
-                <AlertCircle size={14} className="text-amber-600 shrink-0" />
+              <div className="p-2.5 px-4 bg-[#FBF5EC] border-b border-[#EAD5B3] text-[#B98542] text-xs flex items-center gap-2">
+                <AlertCircle size={14} className="text-[#B98542] shrink-0" />
                 <span className="flex-1 leading-snug">{voiceNotice}</span>
               </div>
             )}
@@ -285,18 +284,18 @@ export function AIAssistantModal({
                   <div
                     className={`max-w-[85%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed ${
                       m.sender === 'user'
-                        ? 'bg-accent-600 text-white rounded-br-xs shadow-xs'
-                        : 'bg-[#F8FAFC] text-[#172033] rounded-bl-xs border border-[#E2E8F0]'
+                        ? 'bg-[#1D1D1D] text-white rounded-br-xs shadow-xs'
+                        : 'bg-[#F7F6F2] text-[#1D1D1D] rounded-bl-xs border border-[#E5E5E5]'
                     }`}
                   >
                     <p className="whitespace-pre-line">{m.text}</p>
                   </div>
                   <div className="flex items-center gap-2 mt-1 px-1">
-                    <span className="text-[10px] text-[#64748B]">{m.timestamp}</span>
+                    <span className="text-[10px] text-[#929292]">{m.timestamp}</span>
                     {m.sender === 'assistant' && (
                       <button
                         onClick={() => speak(m.text, language)}
-                        className="text-[#64748B] hover:text-accent-600 transition-colors"
+                        className="text-[#6B6B6B] hover:text-[#1D1D1D] transition-colors"
                         title={t('voice.play')}
                       >
                         <Volume2 size={13} />
@@ -308,8 +307,8 @@ export function AIAssistantModal({
 
               {/* Processing / Typing Indicator */}
               {isProcessing && (
-                <div className="flex items-center gap-2 text-xs text-[#64748B] p-2 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] w-fit">
-                  <span className="w-2 h-2 rounded-full bg-accent-600 animate-ping" />
+                <div className="flex items-center gap-2 text-xs text-[#6B6B6B] p-2 bg-[#F1F0EC] rounded-xl border border-[#E5E5E5] w-fit">
+                  <span className="w-2 h-2 rounded-full bg-[#A5AD91] animate-ping" />
                   <span>{t('voice.processing')}</span>
                 </div>
               )}
@@ -319,31 +318,31 @@ export function AIAssistantModal({
 
             {/* Live Voice Captions Bar if Speaking */}
             {isSpeaking && currentCaption && (
-              <div className="px-4 py-2.5 bg-accent-600/5 border-t border-accent-600/20 flex items-center justify-between gap-3 text-xs text-[#172033]">
+              <div className="px-4 py-2.5 bg-[#F1F0EC] border-t border-[#E5E5E5] flex items-center justify-between gap-3 text-xs text-[#1D1D1D]">
                 <div className="flex items-center gap-2 min-w-0">
-                  <Sparkles size={14} className="text-accent-600 shrink-0 animate-spin" />
-                  <p className="truncate font-medium italic text-accent-800">
+                  <Sparkles size={14} className="text-[#1D1D1D] shrink-0 animate-spin" />
+                  <p className="truncate font-medium italic text-[#1D1D1D]">
                     "{currentCaption}"
                   </p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     onClick={isPaused ? resume : pause}
-                    className="p-1 hover:bg-white rounded text-accent-700"
+                    className="p-1 hover:bg-white rounded text-[#1D1D1D]"
                     title={isPaused ? t('voice.resume') : t('voice.pause')}
                   >
                     {isPaused ? <Play size={13} /> : <Pause size={13} />}
                   </button>
                   <button
                     onClick={repeat}
-                    className="p-1 hover:bg-white rounded text-accent-700"
+                    className="p-1 hover:bg-white rounded text-[#1D1D1D]"
                     title={t('voice.repeat')}
                   >
                     <RotateCcw size={13} />
                   </button>
                   <button
                     onClick={stop}
-                    className="p-1 hover:bg-white rounded text-rose-600"
+                    className="p-1 hover:bg-white rounded text-[#B94A48]"
                     title={t('voice.stop')}
                   >
                     <Square size={12} />
@@ -353,15 +352,15 @@ export function AIAssistantModal({
             )}
 
             {/* Voice Audio Toolbar */}
-            <div className="px-4 py-2 border-t border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between text-xs text-[#64748B]">
+            <div className="px-4 py-2 border-t border-[#E5E5E5] bg-[#F7F6F2] flex items-center justify-between text-xs text-[#6B6B6B]">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={toggleMute}
                   className={`flex items-center gap-1 px-2 py-1 rounded-lg transition-colors ${
                     isMuted
-                      ? 'bg-rose-100 text-rose-700 font-semibold'
-                      : 'hover:bg-[#E2E8F0] text-[#172033]'
+                      ? 'bg-[#FBF0F0] text-[#B94A48] font-medium'
+                      : 'hover:bg-[#E5E5E5] text-[#1D1D1D]'
                   }`}
                   title={isMuted ? t('voice.unmute') : t('voice.mute')}
                 >
@@ -372,7 +371,7 @@ export function AIAssistantModal({
                 <button
                   type="button"
                   onClick={cycleSpeed}
-                  className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[#E2E8F0] text-accent-700 font-bold transition-colors"
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[#E5E5E5] text-[#1D1D1D] font-medium transition-colors"
                   title="Speaking Pace"
                 >
                   <Gauge size={13} />
@@ -380,15 +379,15 @@ export function AIAssistantModal({
                 </button>
               </div>
 
-              <span className="text-[10px] font-mono text-[#64748B]">
+              <span className="text-[10px] font-mono text-[#6B6B6B]">
                 {language.toUpperCase()} • {language === 'ta' ? 'தமிழ்' : language === 'hi' ? 'हिन्दी' : 'Natural Voice'}
               </span>
             </div>
 
             {/* Quick Suggestions */}
-            <div className="px-4 py-2 border-t border-[#E2E8F0] bg-white">
-              <p className="text-[10px] uppercase tracking-wider font-semibold text-[#64748B] mb-1.5 flex items-center gap-1">
-                <Lightbulb size={12} className="text-warning-600" />
+            <div className="px-4 py-2 border-t border-[#E5E5E5] bg-white">
+              <p className="text-[10px] uppercase tracking-wider font-semibold text-[#6B6B6B] mb-1.5 flex items-center gap-1">
+                <Lightbulb size={12} className="text-[#B98542]" />
                 {language === 'ta' ? 'பரிந்துரைக்கப்பட்ட தலைப்புகள்' : language === 'hi' ? 'सुझाए गए प्रश्न' : 'Suggested Topics'}
               </p>
               <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
@@ -396,7 +395,7 @@ export function AIAssistantModal({
                   <button
                     key={s}
                     onClick={() => handleSend(s)}
-                    className="text-[11px] whitespace-nowrap px-2.5 py-1 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] hover:border-accent-600 text-[#172033] transition-all shadow-xs"
+                    className="text-[11px] whitespace-nowrap px-2.5 py-1 rounded-full bg-[#F7F6F2] border border-[#E5E5E5] hover:border-[#1D1D1D] text-[#1D1D1D] transition-all"
                   >
                     {s}
                   </button>
@@ -405,7 +404,7 @@ export function AIAssistantModal({
             </div>
 
             {/* Input Bar */}
-            <div className="p-3.5 border-t border-[#E2E8F0] bg-[#F8FAFC]">
+            <div className="p-3.5 border-t border-[#E5E5E5] bg-[#F7F6F2]">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -418,12 +417,12 @@ export function AIAssistantModal({
                   onClick={toggleListening}
                   className={`p-2.5 rounded-xl border transition-all ${
                     isListening
-                      ? 'bg-rose-500 text-white border-rose-600 animate-pulse'
-                      : 'bg-white text-[#64748B] border-[#E2E8F0] hover:bg-[#F8FAFC]'
+                      ? 'bg-[#B94A48] text-white border-[#B94A48] animate-pulse'
+                      : 'bg-white text-[#6B6B6B] border-[#E5E5E5] hover:bg-[#F1F0EC]'
                   }`}
                   title={isListening ? 'Stop listening' : 'Speak aloud'}
                 >
-                  {isListening ? <MicOff size={16} /> : <Mic size={16} className="text-accent-600" />}
+                  {isListening ? <MicOff size={16} /> : <Mic size={16} className="text-[#1D1D1D]" />}
                 </button>
 
                 <input
@@ -439,19 +438,19 @@ export function AIAssistantModal({
                       ? 'प्रश्न टाइप करें या बोलकर पूछें...'
                       : 'Ask anything about interviews, STAR, or code...'
                   }
-                  className="flex-1 px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-[#E2E8F0] bg-white text-[#172033] placeholder-[#64748B] focus:outline-none focus:ring-2 focus:ring-accent-600"
+                  className="flex-1 px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-[#E5E5E5] bg-white text-[#1D1D1D] placeholder-[#929292] focus:outline-none focus:ring-2 focus:ring-[#1D1D1D]/15 focus:border-[#1D1D1D]"
                 />
 
                 <button
                   type="submit"
                   disabled={!inputText.trim()}
-                  className="p-2.5 rounded-xl bg-accent-600 text-white hover:bg-accent-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-xs"
+                  className="p-2.5 rounded-xl bg-[#1D1D1D] text-white hover:bg-[#333333] disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-xs"
                 >
                   <Send size={16} />
                 </button>
               </form>
-              <p className="text-[10px] text-[#64748B] text-center mt-2">
-                AptiCore provides friendly, warm encouragement. Technical terms (React, Node, SQL, API) are preserved.
+              <p className="text-[10px] text-[#6B6B6B] text-center mt-2">
+                AptiCore provides structured, approachable preparation guidance.
               </p>
             </div>
           </motion.div>

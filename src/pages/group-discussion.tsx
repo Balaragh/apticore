@@ -75,23 +75,23 @@ const PARTICIPANTS: AIParticipant[] = [
   {
     id: 'moderator',
     name: 'Rajesh Menon',
-    role: 'Placement HR Moderator (AI)',
-    avatarColor: 'from-blue-600 to-indigo-700',
-    personality: 'Neutral, guides turns, ensures professional decorum',
+    role: 'Placement Moderator (Simulated AI)',
+    avatarColor: 'bg-[#1D1D1D]',
+    personality: 'Neutral, guides turns, ensures balanced discussion decorum',
   },
   {
     id: 'priya',
     name: 'Priya Sharma',
-    role: 'AI Participant 1 (Data & Nuance)',
-    avatarColor: 'from-emerald-500 to-teal-700',
-    personality: 'Analytical, references metrics and technology trends',
+    role: 'AI Participant 1 (Analytical Framing)',
+    avatarColor: 'bg-accent-700',
+    personality: 'Analytical, references engineering trade-offs and trends',
   },
   {
     id: 'vikram',
     name: 'Vikram Malhotra',
-    role: 'AI Participant 2 (Industry Practicality)',
-    avatarColor: 'from-amber-500 to-orange-700',
-    personality: 'Pragmatic, focuses on business realities and corporate operations',
+    role: 'AI Participant 2 (Industry Perspective)',
+    avatarColor: 'bg-[#6B6B6B]',
+    personality: 'Pragmatic, focuses on business operations and scalability',
   },
 ];
 
@@ -280,21 +280,21 @@ export default function GroupDiscussionPage() {
         <div className="max-w-4xl mx-auto space-y-6">
           <div>
             <div className="flex items-center gap-2">
-              <span className="p-2 rounded-xl bg-accent-50 dark:bg-accent-900/30 text-accent-600 dark:text-accent-400">
+              <span className="p-2 rounded-xl bg-accent-50 text-accent-600">
                 <Users size={22} />
               </span>
               <div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white tracking-tight">
+                <h1 className="font-serif text-2xl sm:text-3xl font-medium text-[#1D1D1D] tracking-tight">
                   AI Group Discussion Room
                 </h1>
-                <p className="text-surface-500 text-xs sm:text-sm mt-0.5">
+                <p className="text-[#6B6B6B] text-xs sm:text-sm mt-0.5">
                   Multi-participant corporate placement GD simulation with an AI moderator and peer participants.
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="bg-white dark:bg-navy-900 p-6 rounded-2xl border border-surface-200 dark:border-navy-700 shadow-xs space-y-5">
+          <div className="bg-white p-6 rounded-2xl border border-surface-200 shadow-xs space-y-5">
             <label className="block text-xs font-bold uppercase tracking-wider text-surface-500">
               Select Placement Discussion Topic:
             </label>
@@ -308,12 +308,12 @@ export default function GroupDiscussionPage() {
                     onClick={() => setSelectedTopicId(topic.id)}
                     className={`p-4 rounded-xl border cursor-pointer transition-all ${
                       isSelected
-                        ? 'border-accent-600 bg-accent-50/40 dark:bg-accent-900/20 ring-1 ring-accent-600 shadow-xs'
-                        : 'border-surface-200 dark:border-navy-700 hover:border-surface-300 bg-white dark:bg-navy-800'
+                        ? 'border-accent-600 bg-accent-50/40 ring-1 ring-accent-600 shadow-xs'
+                        : 'border-surface-200 hover:border-surface-300 bg-white'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-surface-100 dark:bg-navy-700 text-surface-600 dark:text-surface-300">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-surface-100 text-surface-600">
                         {topic.category}
                       </span>
                       {isSelected && (
@@ -322,7 +322,7 @@ export default function GroupDiscussionPage() {
                         </span>
                       )}
                     </div>
-                    <h3 className="font-bold text-sm text-navy-900 dark:text-white mt-1">
+                    <h3 className="font-bold text-sm text-navy-900 mt-1">
                       {topic.title}
                     </h3>
                     <p className="text-xs text-surface-500 mt-1 leading-relaxed">
@@ -334,8 +334,8 @@ export default function GroupDiscussionPage() {
             </div>
 
             {/* Simulation Honest Disclosure */}
-            <div className="p-3.5 rounded-xl bg-surface-50 dark:bg-navy-800 border border-surface-200 dark:border-navy-700 text-xs text-surface-500 space-y-1">
-              <p className="font-semibold text-navy-800 dark:text-white flex items-center gap-1.5">
+            <div className="p-3.5 rounded-xl bg-surface-50 border border-surface-200 text-xs text-surface-500 space-y-1">
+              <p className="font-semibold text-navy-800 flex items-center gap-1.5">
                 <Shield size={14} className="text-accent-600" />
                 Simulated AI Participants Notice:
               </p>
@@ -360,11 +360,11 @@ export default function GroupDiscussionPage() {
       {stage === 'live-call' && (
         <div className="max-w-6xl mx-auto space-y-4">
           {/* Room Top Bar */}
-          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-white dark:bg-navy-900 border border-surface-200 dark:border-navy-700 shadow-xs">
+          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-surface-200 shadow-xs">
             <div className="flex items-center gap-3">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#477A55] animate-pulse" />
               <div>
-                <h3 className="font-bold text-xs sm:text-sm text-navy-900 dark:text-white line-clamp-1">
+                <h3 className="font-bold text-xs sm:text-sm text-navy-900 line-clamp-1">
                   GD: {selectedTopic.title}
                 </h3>
                 <p className="text-[11px] text-surface-400">
@@ -386,40 +386,40 @@ export default function GroupDiscussionPage() {
           </div>
 
           {/* 4-Participant Video Grid */}
-          <div className="grid sm:grid-cols-2 gap-4 h-110">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 min-h-[440px]">
             {/* Cell 1: Moderator */}
             <div
-              className={`rounded-2xl bg-slate-900 border p-4 flex flex-col justify-between text-white relative transition-all shadow-md ${
-                activeSpeakerId === 'moderator' ? 'border-emerald-500 ring-4 ring-emerald-500/20' : 'border-slate-800'
+              className={`rounded-2xl bg-[#1D1D1D] border overflow-hidden flex flex-col justify-between text-white relative transition-all shadow-md min-h-[220px] ${
+                activeSpeakerId === 'moderator' ? 'border-emerald-500 ring-4 ring-emerald-500/20' : 'border-[#333333]'
               }`}
             >
-              <div className="flex items-center justify-between z-10">
-                <span className="text-[11px] font-semibold bg-black/50 px-2.5 py-1 rounded-full">
+              <img
+                src="/images/interviewers/david-miller.jpg"
+                alt="Rajesh Menon — Placement HR Moderator"
+                className="absolute inset-0 w-full h-full object-cover object-top"
+              />
+              <div className="absolute inset-0 bg-linear-to-t from-[#1D1D1D]/80 via-transparent to-[#1D1D1D]/40" />
+
+              <div className="flex items-center justify-between z-10 p-3">
+                <span className="text-[11px] font-semibold bg-black/60 backdrop-blur-xs px-2.5 py-1 rounded-full">
                   Rajesh Menon (Moderator)
                 </span>
                 {activeSpeakerId === 'moderator' && (
-                  <span className="text-[10px] font-bold text-emerald-400 bg-emerald-950/70 px-2 py-0.5 rounded-full border border-emerald-500/30 flex items-center gap-1">
-                    <Volume2 size={11} className="animate-bounce" /> Speaking
+                  <span className="text-[10px] font-bold text-[#A5AD91] bg-emerald-950/80 px-2 py-0.5 rounded-full border border-emerald-500/30 flex items-center gap-1">
+                    <Volume2 size={11} /> Voice Audio
                   </span>
                 )}
               </div>
 
-              <div className="flex flex-col items-center justify-center my-auto">
-                <div className="w-20 h-20 rounded-full bg-linear-to-tr from-blue-600 to-indigo-800 flex items-center justify-center font-bold text-xl shadow-lg">
-                  RM
-                </div>
-                <p className="text-xs font-bold mt-2">Placement HR Lead</p>
-              </div>
-
-              <div className="text-[11px] text-slate-400 bg-black/40 p-2 rounded-lg">
-                Status: Monitoring floor etiquette & turn duration
+              <div className="z-10 m-3 text-[11px] text-[#F1F0EC] bg-black/60 backdrop-blur-xs px-2.5 py-1.5 rounded-lg">
+                Placement HR Lead • Monitoring floor etiquette & turn duration
               </div>
             </div>
 
             {/* Cell 2: Candidate (You) */}
             <div
-              className={`rounded-2xl bg-slate-950 border p-4 relative overflow-hidden flex flex-col justify-between text-white transition-all shadow-md ${
-                activeSpeakerId === 'candidate' ? 'border-emerald-500 ring-4 ring-emerald-500/30' : 'border-slate-800'
+              className={`rounded-2xl bg-[#1D1D1D] border p-4 relative overflow-hidden flex flex-col justify-between text-white transition-all shadow-md ${
+                activeSpeakerId === 'candidate' ? 'border-emerald-500 ring-4 ring-emerald-500/30' : 'border-[#333333]'
               }`}
             >
               <video
@@ -433,7 +433,7 @@ export default function GroupDiscussionPage() {
               />
 
               {!isCameraActive && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-500">
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-[#6B6B6B]">
                   <VideoOff size={32} />
                   <p className="text-xs mt-1">Webcam paused</p>
                 </div>
@@ -444,15 +444,15 @@ export default function GroupDiscussionPage() {
                   You (Candidate)
                 </span>
                 {activeSpeakerId === 'candidate' && (
-                  <span className="text-[10px] font-bold text-emerald-400 bg-emerald-950/70 px-2 py-0.5 rounded-full border border-emerald-500/30">
+                  <span className="text-[10px] font-bold text-[#A5AD91] bg-emerald-950/70 px-2 py-0.5 rounded-full border border-emerald-500/30">
                     Speaking
                   </span>
                 )}
               </div>
 
               <div className="z-10 bg-black/70 p-2 rounded-xl border border-white/10 text-xs">
-                <p className="text-[10px] text-slate-400 font-bold uppercase">Contribution count: {candidateContributionCount}</p>
-                <p className="line-clamp-1 italic text-slate-200">
+                <p className="text-[10px] text-[#929292] font-bold uppercase">Contribution count: {candidateContributionCount}</p>
+                <p className="line-clamp-1 italic text-[#E5E5E5]">
                   {candidateSpeechText || 'Click "Take the Floor" to speak...'}
                 </p>
               </div>
@@ -460,59 +460,59 @@ export default function GroupDiscussionPage() {
 
             {/* Cell 3: AI Participant Priya */}
             <div
-              className={`rounded-2xl bg-slate-900 border p-4 flex flex-col justify-between text-white relative transition-all shadow-md ${
-                activeSpeakerId === 'priya' ? 'border-emerald-500 ring-4 ring-emerald-500/20' : 'border-slate-800'
+              className={`rounded-2xl bg-[#1D1D1D] border overflow-hidden flex flex-col justify-between text-white relative transition-all shadow-md min-h-[220px] ${
+                activeSpeakerId === 'priya' ? 'border-emerald-500 ring-4 ring-emerald-500/20' : 'border-[#333333]'
               }`}
             >
-              <div className="flex items-center justify-between z-10">
-                <span className="text-[11px] font-semibold bg-black/50 px-2.5 py-1 rounded-full">
+              <img
+                src="/images/interviewers/priya-nair.jpg"
+                alt="Priya Sharma — Candidate Participant"
+                className="absolute inset-0 w-full h-full object-cover object-top"
+              />
+              <div className="absolute inset-0 bg-linear-to-t from-[#1D1D1D]/80 via-transparent to-[#1D1D1D]/40" />
+
+              <div className="flex items-center justify-between z-10 p-3">
+                <span className="text-[11px] font-semibold bg-black/60 backdrop-blur-xs px-2.5 py-1 rounded-full">
                   Priya Sharma
                 </span>
                 {activeSpeakerId === 'priya' && (
-                  <span className="text-[10px] font-bold text-emerald-400 bg-emerald-950/70 px-2 py-0.5 rounded-full border border-emerald-500/30 flex items-center gap-1">
-                    <Volume2 size={11} className="animate-bounce" /> Speaking
+                  <span className="text-[10px] font-bold text-[#A5AD91] bg-emerald-950/80 px-2 py-0.5 rounded-full border border-emerald-500/30 flex items-center gap-1">
+                    <Volume2 size={11} /> Voice Audio
                   </span>
                 )}
               </div>
 
-              <div className="flex flex-col items-center justify-center my-auto">
-                <div className="w-20 h-20 rounded-full bg-linear-to-tr from-emerald-500 to-teal-700 flex items-center justify-center font-bold text-xl shadow-lg">
-                  PS
-                </div>
-                <p className="text-xs font-bold mt-2">Candidate Participant</p>
-              </div>
-
-              <div className="text-[11px] text-slate-400 bg-black/40 p-2 rounded-lg">
-                Viewpoint: Analytical, research-oriented
+              <div className="z-10 m-3 text-[11px] text-[#F1F0EC] bg-black/60 backdrop-blur-xs px-2.5 py-1.5 rounded-lg">
+                Participant • Analytical & research-oriented perspective
               </div>
             </div>
 
             {/* Cell 4: AI Participant Vikram */}
             <div
-              className={`rounded-2xl bg-slate-900 border p-4 flex flex-col justify-between text-white relative transition-all shadow-md ${
-                activeSpeakerId === 'vikram' ? 'border-emerald-500 ring-4 ring-emerald-500/20' : 'border-slate-800'
+              className={`rounded-2xl bg-[#1D1D1D] border overflow-hidden flex flex-col justify-between text-white relative transition-all shadow-md min-h-[220px] ${
+                activeSpeakerId === 'vikram' ? 'border-emerald-500 ring-4 ring-emerald-500/20' : 'border-[#333333]'
               }`}
             >
-              <div className="flex items-center justify-between z-10">
-                <span className="text-[11px] font-semibold bg-black/50 px-2.5 py-1 rounded-full">
+              <img
+                src="/images/interviewers/arjun-kapoor.jpg"
+                alt="Vikram Malhotra — Candidate Participant"
+                className="absolute inset-0 w-full h-full object-cover object-top"
+              />
+              <div className="absolute inset-0 bg-linear-to-t from-[#1D1D1D]/80 via-transparent to-[#1D1D1D]/40" />
+
+              <div className="flex items-center justify-between z-10 p-3">
+                <span className="text-[11px] font-semibold bg-black/60 backdrop-blur-xs px-2.5 py-1 rounded-full">
                   Vikram Malhotra
                 </span>
                 {activeSpeakerId === 'vikram' && (
-                  <span className="text-[10px] font-bold text-emerald-400 bg-emerald-950/70 px-2 py-0.5 rounded-full border border-emerald-500/30 flex items-center gap-1">
-                    <Volume2 size={11} className="animate-bounce" /> Speaking
+                  <span className="text-[10px] font-bold text-[#A5AD91] bg-emerald-950/80 px-2 py-0.5 rounded-full border border-emerald-500/30 flex items-center gap-1">
+                    <Volume2 size={11} /> Voice Audio
                   </span>
                 )}
               </div>
 
-              <div className="flex flex-col items-center justify-center my-auto">
-                <div className="w-20 h-20 rounded-full bg-linear-to-tr from-amber-500 to-orange-700 flex items-center justify-center font-bold text-xl shadow-lg">
-                  VM
-                </div>
-                <p className="text-xs font-bold mt-2">Candidate Participant</p>
-              </div>
-
-              <div className="text-[11px] text-slate-400 bg-black/40 p-2 rounded-lg">
-                Viewpoint: Industry practicality & business trade-offs
+              <div className="z-10 m-3 text-[11px] text-[#F1F0EC] bg-black/60 backdrop-blur-xs px-2.5 py-1.5 rounded-lg">
+                Participant • Industry practicality & business trade-offs
               </div>
             </div>
           </div>
@@ -520,7 +520,7 @@ export default function GroupDiscussionPage() {
           {/* Lower Action & Discussion Transcript */}
           <div className="grid md:grid-cols-3 gap-4">
             {/* Live Controls */}
-            <div className="bg-white dark:bg-navy-900 p-4 rounded-2xl border border-surface-200 dark:border-navy-700 shadow-xs space-y-3">
+            <div className="bg-white p-4 rounded-2xl border border-surface-200 shadow-xs space-y-3">
               <h4 className="text-xs font-bold uppercase tracking-wider text-surface-400">
                 Floor Controls
               </h4>
@@ -553,14 +553,14 @@ export default function GroupDiscussionPage() {
                     value={candidateSpeechText}
                     onChange={(e) => setCandidateSpeechText(e.target.value)}
                     placeholder="Type or verify spoken point..."
-                    className="w-full px-3 py-1.5 text-xs rounded-xl border border-surface-300 dark:border-navy-600 bg-surface-50 dark:bg-navy-800 text-navy-900 dark:text-white"
+                    className="w-full px-3 py-1.5 text-xs rounded-xl border border-surface-300 bg-surface-50 text-navy-900"
                   />
                 </div>
               )}
             </div>
 
             {/* Discussion Feed */}
-            <div className="md:col-span-2 bg-white dark:bg-navy-900 p-4 rounded-2xl border border-surface-200 dark:border-navy-700 shadow-xs space-y-3">
+            <div className="md:col-span-2 bg-white p-4 rounded-2xl border border-surface-200 shadow-xs space-y-3">
               <h4 className="text-xs font-bold uppercase tracking-wider text-surface-400 flex items-center justify-between">
                 <span>Discussion Feed</span>
                 <span className="text-[10px] text-surface-400 font-normal">Auto-transcribed</span>
@@ -571,12 +571,12 @@ export default function GroupDiscussionPage() {
                   <p className="text-xs text-surface-400 italic">Discussion starting...</p>
                 ) : (
                   discussionTranscript.map((t, idx) => (
-                    <div key={idx} className="p-2.5 rounded-xl bg-surface-50 dark:bg-navy-800 text-xs space-y-0.5">
-                      <div className="flex justify-between font-semibold text-navy-900 dark:text-white text-[11px]">
+                    <div key={idx} className="p-2.5 rounded-xl bg-surface-50 text-xs space-y-0.5">
+                      <div className="flex justify-between font-semibold text-navy-900 text-[11px]">
                         <span>{t.sender}</span>
                         <span className="text-surface-400 text-[10px]">{t.time}</span>
                       </div>
-                      <p className="text-surface-600 dark:text-surface-300 leading-relaxed">
+                      <p className="text-surface-600 leading-relaxed">
                         {t.text}
                       </p>
                     </div>
@@ -588,67 +588,93 @@ export default function GroupDiscussionPage() {
         </div>
       )}
 
-      {/* ── STAGE 3: GD FEEDBACK REPORT ── */}
-      {stage === 'feedback' && (
-        <div className="max-w-4xl mx-auto space-y-6">
-          <div className="text-center space-y-2">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 flex items-center justify-center mx-auto shadow-xs">
-              <Award size={36} />
+      {/* ── STAGE 3: GD PRACTICE SUMMARY (FACTUAL) ── */}
+      {stage === 'feedback' && (() => {
+        const candidateTurns = discussionTranscript.filter((entry) =>
+          entry.sender.startsWith('You')
+        );
+        const totalWords = candidateTurns.reduce(
+          (sum, turn) => sum + turn.text.trim().split(/\s+/).filter(Boolean).length,
+          0
+        );
+        const avgWords =
+          candidateTurns.length > 0 ? Math.round(totalWords / candidateTurns.length) : 0;
+
+        return (
+          <div className="max-w-4xl mx-auto space-y-6">
+            <div className="text-center space-y-2">
+              <div className="w-14 h-14 rounded-2xl bg-accent-50 border border-accent-200 text-accent-700 flex items-center justify-center mx-auto">
+                <Award size={28} />
+              </div>
+              <span className="inline-block text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded bg-accent-50 text-accent-700 border border-accent-200">
+                Practice Simulation Summary
+              </span>
+              <h1 className="font-serif text-2xl sm:text-3xl font-medium text-[#1D1D1D]">
+                Group Discussion Participation Summary
+              </h1>
+              <p className="text-xs sm:text-sm text-[#6B6B6B]">
+                Topic: {selectedTopic.title}
+              </p>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white">
-              Placement Group Discussion Feedback
-            </h1>
-            <p className="text-xs sm:text-sm text-surface-500">
-              Evaluated on Placement Rubric: {selectedTopic.title}
-            </p>
-          </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            {[
-              { label: 'Relevance of Arguments', score: '8.5 / 10' },
-              { label: 'Clarity of Expression', score: '8.0 / 10' },
-              { label: 'Respectful Disagreement', score: '9.0 / 10' },
-              { label: 'Listening & Turn-Taking', score: '8.5 / 10' },
-              { label: 'Logical Reasoning', score: '8.2 / 10' },
-              { label: 'Conciseness & Brevity', score: '8.8 / 10' },
-            ].map((m) => (
-              <Card key={m.label} padding="md" className="text-center">
-                <p className="text-xs text-surface-500">{m.label}</p>
-                <p className="text-xl font-bold text-accent-600 mt-1">{m.score}</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <Card padding="md" className="text-center">
+                <p className="text-xs text-[#6B6B6B]">Speaking Turns Taken</p>
+                <p className="font-serif text-2xl font-medium text-[#1D1D1D] mt-1">
+                  {candidateTurns.length}
+                </p>
               </Card>
-            ))}
-          </div>
+              <Card padding="md" className="text-center">
+                <p className="text-xs text-[#6B6B6B]">Total Words Spoken</p>
+                <p className="font-serif text-2xl font-medium text-accent-700 mt-1">
+                  {totalWords}
+                </p>
+              </Card>
+              <Card padding="md" className="text-center">
+                <p className="text-xs text-[#6B6B6B]">Avg Words / Turn</p>
+                <p className="font-serif text-2xl font-medium text-[#1D1D1D] mt-1">
+                  {candidateTurns.length > 0 ? avgWords : '—'}
+                </p>
+              </Card>
+            </div>
 
-          <div className="bg-white dark:bg-navy-900 p-6 rounded-2xl border border-surface-200 dark:border-navy-700 shadow-xs space-y-3">
-            <h3 className="font-bold text-base text-navy-900 dark:text-white">
-              Moderator Assessment & Actionable Recommendations
-            </h3>
-            <ul className="space-y-2 text-xs text-navy-800 dark:text-surface-200">
-              <li className="flex items-start gap-2">
-                <CheckCircle2 size={15} className="text-emerald-500 shrink-0 mt-0.5" />
-                <span><strong>Strong Contribution Entry:</strong> Successfully acknowledged the preceding speaker's point before pivoting to operational metrics.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 size={15} className="text-emerald-500 shrink-0 mt-0.5" />
-                <span><strong>Balanced Turn Duration:</strong> Spoke for a concise ~45 seconds without interrupting or filibustering the conversation.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Sparkles size={15} className="text-accent-500 shrink-0 mt-0.5" />
-                <span><strong>Growth Area:</strong> Try introducing concrete statistics or recent industry benchmarks (e.g. Gartner or Stack Overflow Developer Survey stats) to strengthen initial premise.</span>
-              </li>
-            </ul>
-          </div>
+            <Card padding="lg" className="space-y-3">
+              <h3 className="font-serif font-medium text-base text-[#1D1D1D]">
+                Recorded Candidate Contributions
+              </h3>
+              {candidateTurns.length === 0 ? (
+                <p className="text-xs text-[#6B6B6B]">
+                  No spoken or typed contributions were submitted before concluding this practice discussion.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {candidateTurns.map((entry, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-xl bg-[#F7F6F2] border border-[#E5E5E5] text-xs space-y-1"
+                    >
+                      <div className="flex justify-between text-[#929292] text-[11px]">
+                        <span className="font-semibold text-[#1D1D1D]">Turn {idx + 1}</span>
+                        <span>{entry.time}</span>
+                      </div>
+                      <p className="text-[#1D1D1D] leading-relaxed">{entry.text}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
 
-          <div className="flex justify-between">
-            <Button variant="outline" onClick={() => navigate('/dashboard')}>
-              Back to Dashboard
-            </Button>
-            <Button onClick={() => setStage('topic-select')} rightIcon={<ArrowRight size={15} />}>
-              Try Another GD Topic
-            </Button>
+            <div className="flex justify-between">
+              <Button variant="outline" onClick={() => navigate('/dashboard')}>
+                Back to Dashboard
+              </Button>
+              <Button onClick={() => setStage('topic-select')} rightIcon={<ArrowRight size={15} />}>
+                Try Another Topic
+              </Button>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
